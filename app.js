@@ -102,7 +102,7 @@ const $ = id => document.getElementById(id);
 const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { sted: 'vegg', plass: 'vegg', type: 1, maal: {}, side: 0, demo: !rolig, vis: 9, om: null, treff: null, filer: {}, f: TOM() };
 const maalFor = k => S.maal[k] || STEDER[k].maal;
-const hent = n => S.filer[n] || (S.filer[n] = fetch('data/' + n + '.json').then(r => { if (!r.ok) throw Error(n); return r.json(); }).then(L => (S.filer[n].klar = L.map(lesRad))).catch(e => { delete S.filer[n]; throw e; }));
+const hent = n => S.filer[n] || (S.filer[n] = fetch('data/' + n + '.json').then(r => { if (!r.ok) throw Error(n); return r.json(); }).then(L => (S.filer[n].klar = L.map(r => ({ ...lesRad(r), fil: n })))).catch(e => { delete S.filer[n]; throw e; }));
 
 /* ---- Toppen ---- */
 /* Møbelet øverst er en egen tegning (tegn.js) av en type som passer stedet, aldri en bestemt vare. TEGN: hva vi tegner hvor. TEGNING: vanlig bredde og høyde, minste dybde for typen, og fargen når ingen er valgt. */
@@ -198,11 +198,32 @@ function bevis(q, m, o) {
   if (m.some(n => n !== 999)) L.push(plass(q, m)); return L.map(([ja, t]) => `<li>${ja ? HAKE : NEI}<span>${esc(t)}</span></li>`).join('');
 }
 const bildeAv = o => o[4];
+/* Følg prisen: samme møbel i samme farge. Filen huskes, så listen kan hentes uten å laste hele utvalget. */
+const folgId = (q, o) => q.id + '|' + o[0].join('-');
+function fulgt(id) {
+  const [nr, kode] = id.split('|');
+  for (const [fil, p] of Object.entries(S.filer)) { const q = p.klar?.find(q => q.id === +nr), o = q?.tilbud.find(o => o[0].join('-') === kode); if (o && S.om) return { navn: q.navn, pris: o[1], url: o[3], butikk: S.om.butikker[o[2]], husk: { fil } }; }
+  return null;
+}
+async function visFulgte() {
+  Pris.start({ nokkel: 'design', finn: fulgt, sted: () => S.om && $('folger') });
+  const F = [...new Set(Object.values(Pris.liste()).map(v => v.fil))].filter(Boolean); if (!F.length) return;
+  try { S.om ||= await fetch('data/om.json').then(r => r.json()); await Promise.all(F.map(hent)); Pris.tegn(); } catch (e) { /* listen vises når dataene er på plass */ }
+}
+/* Prisen kan åpnes på alle møbler: graf, andre butikker og «Følg prisen». Historikken ligger i små filer som hentes først da. */
+const PF = {}, prisfil = n => PF[n] ||= fetch(`data/pris/${n}.json`).then(r => { if (!r.ok) throw Error(n); return r.json(); }).catch(e => { delete PF[n]; throw e; });
+function apnePris(id, bilde) {
+  const [nr, kode] = id.split('|'); let q, o; for (const p of Object.values(S.filer)) for (const x of p.klar || []) if (x.id === +nr && (o = x.tilbud.find(o => o[0].join('-') === kode && o[3] === S.lenke))) { q = x; break; }
+  if (!q) return; const B = S.om.butikker;
+  Pris.vis({ id, navn: q.navn, under: `${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm`, bilde, pris: o[1], butikk: B[o[2]], url: o[3], pd: o[7], andreTittel: 'Andre butikker med samme møbel', andreNote: 'I lignende farge. Sjekk at stoff og utgave er lik før du sammenligner.', historikk: prisfil(`${q.fil}-${q.id % 40}`).then(f => ({ h: f[id][0], andre: f[id][1].map(x => ({ butikk: B[x[0]], pris: x[1], url: x[2] })) })) });
+}
+const GRAF = '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M3 15V8M10 15V2M17 15v-5"/></svg>';
 function kort({ q, o }, i, m) {
   const farger = new Set(q.tilbud.map(x => x[0].join())).size, hos = S.om.butikker[o[2]];
-  return `<article><a class="bilde" href="${esc(o[3])}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</a>
-<h3 class="navn"><span>${esc(q.navn)}</span><span>${kr(o[1])}</span></h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
-<a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></article>`;
+  return `<article data-id="${esc(folgId(q, o))}" data-u="${esc(o[3])}"><button type="button" class="bilde" data-pris tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</button>
+<h3 class="navn"><span>${esc(q.navn)}</span><button type="button" class="prisknapp" data-pris aria-label="${kr(o[1])}, se prishistorikk" title="Se prishistorikk">${kr(o[1])}${GRAF}</button></h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
+${Pris.dom(o[7] && { ...o[7], h: 0 })}
+<div class="valg"><button type="button" data-pris>Se prishistorikk</button><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></div></article>`;
 }
 /* ---- Ønskene ---- */
 const antallValg = f => f.tre.length + f.farge.length + f.stil.length + (S.sted === 'mobel' ? 0 : f.type.length) + f.krav.length + (f.designer ? 1 : 0) + (f.pris ? 1 : 0);
@@ -256,6 +277,8 @@ function tomt(varer, m) {
 function nullstill() { stopp(); S.f = { ...TOM(), sorter: S.f.sorter, type: S.sted === 'mobel' ? [S.type] : [] }; if (S.sted === 'mobel') visSok(); S.side = 0; S.vis = 9; visPris(); tegnTopp(true); tegnSvar(); }
 
 /* ---- Oppstart ---- */
+if (globalThis.localStorage) visFulgte();
+$('kort').addEventListener('click', e => { const b = e.target.closest('[data-pris]'), a = b?.closest('article'); if (a) { S.lenke = a.dataset.u; apnePris(a.dataset.id, a.querySelector('img')?.src); } });
 $('steder').innerHTML = NOKLER.map(k => `<button type="button" data-k="${k}"><svg viewBox="0 0 72 46" aria-hidden="true">${IKON[k]}</svg>${STEDER[k].navn}<i></i></button>`).join('');
 NOKLER.concat('mobel').forEach(k => { const d = document.createElement('div'); d.className = 'sted-i'; d.id = 'sted-' + k; $('scene').append(d); });
 document.querySelectorAll('#steder button').forEach(b => { b.onclick = () => tilSted(b.dataset.k); });

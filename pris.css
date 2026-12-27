@@ -1,0 +1,22 @@
+/* Prisdom, kurve og følgeliste. Sidene setter fargene selv: --pd-god, --pd-obs og --pd-ro er flatene, resten arver teksten rundt. */
+.pd{font-size:14px;line-height:1.45;border-radius:8px;padding:8px 10px;background:var(--pd-ro,#f2f3f1)}
+.pd-tilbud,.pd-ned{background:var(--pd-god,#fff1d6)}.pd-billigere,.pd-uendret{background:var(--pd-obs,#f7e6e0)}
+.pd summary{cursor:pointer;min-height:28px;padding-top:4px;text-decoration:underline;text-underline-offset:3px}
+.pk{display:block;width:100%;height:64px;margin-top:6px}.pk-s{fill:none;stroke:currentColor;stroke-width:2}.pk-f{fill:currentColor;opacity:.1}
+.pk-t{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:4px}
+.pf{align-self:flex-start;min-height:44px;padding:0 14px;border:1px solid currentColor;border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pf[aria-pressed=true]{background:var(--pd-god,#fff1d6)}
+.pf-liste ul{list-style:none;margin:12px 0;padding:0}.pf-liste li{display:grid;grid-template-columns:minmax(0,1fr) auto 150px auto;gap:4px 16px;align-items:center;padding:8px 0;border-top:1px solid rgba(128,128,128,.3)}
+.pf-liste li button{min-height:44px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}.pf-liste a{color:inherit}.pf-ned{color:var(--pf-ned,#1d6b3a)}.pf-opp{color:var(--pf-opp,#9a3b22)}
+.pf-liste p{font-size:14px}
+@media(max-width:600px){.pf-liste li{grid-template-columns:minmax(0,1fr) auto}.pf-n{grid-column:1/-1;font-weight:600}.pf-liste li b{text-align:right}.pf-liste li button{justify-self:start;padding:0}}
+/* Prisvinduet */
+.pv-apen{overflow:hidden}.pv{width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:18px;background:var(--pv-flate,#fff);color:inherit;overflow:auto;overscroll-behavior:contain}.pv::backdrop{background:rgba(30,34,30,.45)}
+.pv-inn{position:relative;padding:24px;display:grid;gap:22px}.pv h2{margin:0;font-size:24px;line-height:1.2;overflow-wrap:anywhere}.pv h3{margin:0 0 10px;font-size:17px}.pv p{margin:4px 0 0}
+.pv-lukk{position:absolute;right:12px;top:12px;min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.pv-topp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding-right:64px}.pv-topp img{width:132px;height:106px;object-fit:contain;mix-blend-mode:multiply}.pv-pris b{font-size:22px}
+.pg{outline-offset:6px}.pg-ut{font-size:16px}.pv .pg-ut{margin:0 0 8px}.pg-ut b{font-size:20px;margin-right:6px}.pg-flate{position:relative;height:180px;touch-action:pan-y;cursor:crosshair;border-bottom:1px solid rgba(128,128,128,.5)}.pg-flate svg{display:block;width:100%;height:100%}
+.pg-l,.pg-p{position:absolute;pointer-events:none}.pg-l{top:0;bottom:0;width:1px;background:currentColor;opacity:.4}.pg-p{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:currentColor;border:3px solid var(--pv-flate,#fff);box-sizing:border-box;box-shadow:0 0 0 1px currentColor}
+.pv .pd{margin-top:16px;font-size:16px}.pv-andre:empty{display:none}.pv-andre ul{list-style:none;margin:0;padding:0}.pv-andre li{display:flex;justify-content:space-between;gap:16px;align-items:center;min-height:44px;border-top:1px solid rgba(128,128,128,.3)}.pv-andre a{color:inherit;font-weight:600;text-underline-offset:4px;padding:10px 0}.pv-andre p{font-size:14px}
+.pv-bunn{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.pv-til{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:var(--pv-knapp,#2e3631);color:#fff;font-weight:600;text-decoration:none}.pv .pf{align-self:auto}
+@media(max-width:600px){.pv{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:18px 18px 0 0}.pv-inn{padding:20px}.pv-topp{grid-template-columns:minmax(0,1fr)}.pv-topp img{width:120px;height:90px}.pg-flate{height:150px}}
