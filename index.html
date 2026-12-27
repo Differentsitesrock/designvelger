@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Designvelger: finn møbelet som passer plassen du har ledig</title>
+<meta name="description" content="Skriv inn bredde, dybde og høyde på den ledige plassen, og se møbler som faktisk får plass. Skjenker, skap, hyller, klesskap og danske designstoler fra norske nettbutikker.">
+<link rel="canonical" href="https://designvelger.no/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="font/albert-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+<script>window.goatcounter={path:function(p){return location.host+p}};addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="http"]');if(a&&a.host!==location.host&&window.goatcounter.count)window.goatcounter.count({path:'ut:'+location.host+'/'+a.host.replace(/^www\./,''),title:location.pathname,event:true})},true)</script><script data-goatcounter="https://differentsitesrock.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<meta property="og:type" content="website"><meta property="og:site_name" content="Designvelger"><meta property="og:title" content="Designvelger: finn møbelet som passer plassen du har ledig"><meta property="og:description" content="Skriv inn bredde, dybde og høyde på den ledige plassen, og se møbler som faktisk får plass. Skjenker, skap, hyller, klesskap og danske designstoler fra norske nettbutikker."><meta property="og:url" content="https://designvelger.no/"><meta property="og:image" content="https://designvelger.no/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Designvelger", "url": "https://designvelger.no/", "description": "Skriv inn bredde, dybde og høyde på den ledige plassen, og se møbler som faktisk får plass. Skjenker, skap, hyller, klesskap og danske designstoler fra norske nettbutikker.", "inLanguage": "nb"}</script>
+</head>
+<body>
+<header class="hero" id="topp">
+<div class="scene" id="scene" aria-hidden="true"><div class="gulv"></div></div>
+<div class="bytt" id="bytt"></div>
+<div class="tekst">
+<div class="logo">Designvelger</div>
+<h1 id="tittel">Finn møbelet som passer<br>plassen du har ledig</h1>
+<div class="bryter" id="bryter" role="group" aria-label="Hvor vil du starte?"><button type="button" data-vei="plass" aria-pressed="true">Jeg har en ledig plass</button><button type="button" data-vei="mobel" aria-pressed="false">Jeg leter etter et møbel</button></div>
+<form id="skjema" novalidate aria-labelledby="sporsmal">
+<p id="sporsmal">Hvor stor er din ledige plass?</p>
+<div class="sok" id="sokplass">
+<label><span>Bredde</span><span class="tall"><input id="maal-b" inputmode="numeric" autocomplete="off" maxlength="3">cm</span></label>
+<label><span>Dybde</span><span class="tall"><input id="maal-d" inputmode="numeric" autocomplete="off" maxlength="3">cm</span></label>
+<label><span>Høyde</span><span class="tall"><input id="maal-h" inputmode="numeric" autocomplete="off" maxlength="3">cm</span></label>
+<button type="submit">Finn</button>
+</div>
+<div class="sok" id="sokmobel" hidden>
+<label><span>Møbel</span><select id="sok-type"></select></label>
+<label><span>Tre eller farge</span><select id="sok-farge"></select></label>
+<button type="submit">Finn</button>
+</div>
+<p class="feil" id="feil" role="alert"></p>
+</form>
+</div>
+</header>
+<section class="panel" aria-labelledby="hvor">
+<div class="overskr"><h2 id="hvor">Hvor skal det stå?</h2><button type="button" id="spill"></button></div>
+<div class="steder" id="steder"></div>
+<div class="pris"><label for="pris">Hvor mye vil du bruke?</label><input type="range" id="pris" min="0" max="13" step="1" value="13"><output id="pristekst" for="pris">Alle priser</output></div>
+<div class="onskedel" id="onskedel">
+<div id="onsketittel"><h2>Har du noen ønsker?</h2>
+<p class="dempet" id="vetikke">Hopp gjerne over. Da viser vi alt som får plass.</p></div>
+<div id="onsker"></div>
+<div class="onske" id="plassrad" role="group" aria-label="Største mål" hidden><span>Største mål</span><div class="kravmaal"><label>Bredde<input id="krav-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Dybde<input id="krav-d" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Høyde<input id="krav-h" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet">I cm. Fyll bare inn hvis møbelet skal passe et bestemt sted.</p><p class="feil" id="kravfeil" role="alert"></p></div></div>
+<button type="button" class="hoved" id="vis">Vis møblene</button>
+</div>
+</section>
+<main>
+<section id="svar">
+<h2 id="overskrift"></h2>
+<p class="dempet" id="antall" aria-live="polite">Henter møblene …</p>
+<div class="linje"><div class="valgte" id="valgte"></div><button type="button" class="lenke" id="endre">Endre valgene</button><label class="sorter"><span>Sorter etter</span><select id="f-sorter"></select></label></div>
+<div class="kort" id="kort"></div>
+<button type="button" class="flere" id="flere" hidden>Vis flere møbler</button>
+</section>
+<section class="trygt">
+<h2>Slik kan du stole på det vi viser</h2>
+<div><strong>Det får plass</strong><br>Vi viser bare møbler der butikken oppgir bredde, dybde og høyde, og aldri noe som er større enn plassen du skriver inn. Mål plassen selv, og sjekk målene hos butikken før du bestiller.</div>
+<div><strong>Nordisk design</strong><br>Merket må være fra Norden. Ord som «skandinavisk» i butikkens tekst teller ikke.</div>
+<div><strong>Materialet</strong><br>Vi skiller mellom heltre, trefiner og plater. Mangler butikken en opplysning, sier vi fra.</div>
+<div><strong>Rekkefølgen</strong><br>Hvor godt møbelet fyller plassen, betyr mest. Så teller materiale, merke og designer. Provisjon påvirker aldri rekkefølgen.</div>
+</section>
+</main>
+<footer id="bunn"></footer>
+<aside class="ansvar" aria-label="Ansvar" style="background:#E9E0D2;color:#2b2622;padding:22px 20px;font-size:14px;line-height:1.55;text-align:left"><div style="max-width:1100px;margin:0 auto">Vi gir anbefalinger og selger ikke noe selv. Pris, mål og lagerstatus kan ha endret seg, så sjekk alltid hos butikken før du bestiller. Kjøpet er en avtale mellom deg og butikken. <a href="/om/" style="color:#8a5a35;text-decoration:underline">Om Designvelger</a></div></aside>
+<script src="tegn.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
