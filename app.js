@@ -65,11 +65,12 @@ function poeng(q, o, sted, m) {
 }
 const navnet = (q, sted) => (q.merke + '|' + q.navn + (sted === 'designstol' ? q.b : '')).toLowerCase();
 /* f er ønskene (se TOM). Gir [{ q: varen, o: tilbudet som vises }]. */
+/* o[6]: butikken bruker samme bilde på flere farger. Da kommer møbelet etter dem der bildet viser fargen det er spurt om, og kortet sier fra. */
 function finn(varer, sted, m, f) {
   const T = typerFor(sted, m), sett = new Set(), K = kodeneI(f); let L = [];
   for (const q of varer) {
     if (!T.includes(q.t) || !passer(q, m) || (f.type.length && !f.type.includes(q.t)) || !stilOk(q, f) || !kravOk(q, f) || (f.designer && q.designer !== f.designer)) continue;
-    const o = tilbudFor(q, K, f.pris); if (o) L.push({ q, o, p: poeng(q, o, sted, m) - (K.length && !hoved(o, K) ? 2 : 0) });
+    const o = tilbudFor(q, K, f.pris); if (o) L.push({ q, o, p: poeng(q, o, sted, m) - (!K.length ? 0 : !hoved(o, K) ? 2 : o[6] ? 1.5 : 0) });
   }
   L.sort((a, b) => b.p - a.p || a.o[1] - b.o[1] || a.q.id - b.q.id);
   /* Samme modell i flere bredder: bare den som passer best. */
@@ -191,6 +192,7 @@ const TRE = { 15: 'eik', 16: 'valnøtt', 17: 'ask', 18: 'bjørk', 19: 'furu', 20
 function bevis(q, m, o) {
   const slag = TRE[o[0].find(x => x > 14)];
   const L = [q.land ? [1, `${q.land} merke, ${q.merke}`] : [0, q.merke ? `${q.merke} er ikke på listen vår over nordiske merker` : 'Butikken oppgir ikke merket']];
+  if (o[6] && kodeneI(S.f).length) L.unshift([0, 'Finnes i fargen du valgte, men bildet kan vise en annen']);
   if (q.designer) L.push([1, 'Tegnet av ' + q.designer]);
   if (!(S.sted === 'designstol')) L.push([[1, 'Har heltre'], [1, 'Ekte trefiner'], [0, slag ? `Plater som ser ut som ${slag}, ikke heltre` : 'Laget av plater, ikke heltre']][q.t < 10 ? q.ekte - 1 : -1] || (q.mat ? [1, 'Materiale: ' + q.mat] : [0, 'Butikken oppgir ikke materialet']));
   if (m.some(n => n !== 999)) L.push(plass(q, m)); return L.map(([ja, t]) => `<li>${ja ? HAKE : NEI}<span>${esc(t)}</span></li>`).join('');
