@@ -210,20 +210,19 @@ async function visFulgte() {
   const F = [...new Set(Object.values(Pris.liste()).map(v => v.fil))].filter(Boolean); if (!F.length) return;
   try { S.om ||= await fetch('data/om.json').then(r => r.json()); await Promise.all(F.map(hent)); Pris.tegn(); } catch (e) { /* listen vises når dataene er på plass */ }
 }
-/* Prisen kan åpnes på alle møbler: graf, andre butikker og «Følg prisen». Historikken ligger i små filer som hentes først da. */
+/* Bilde og navn går rett til butikken i ny fane. Bare prisen med ikonet åpner prisvinduet, på alle møbler: graf, andre butikker og «Følg prisen». Historikken ligger i små filer som hentes først da. */
 const PF = {}, prisfil = n => PF[n] ||= fetch(`data/pris/${n}.json`).then(r => { if (!r.ok) throw Error(n); return r.json(); }).catch(e => { delete PF[n]; throw e; });
 function apnePris(id, bilde) {
   const [nr, kode] = id.split('|'); let q, o; for (const p of Object.values(S.filer)) for (const x of p.klar || []) if (x.id === +nr && (o = x.tilbud.find(o => o[0].join('-') === kode && o[3] === S.lenke))) { q = x; break; }
   if (!q) return; const B = S.om.butikker;
   Pris.vis({ id, navn: q.navn, under: `${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm`, bilde, pris: o[1], butikk: B[o[2]], url: o[3], pd: o[7], andreTittel: 'Andre butikker med samme møbel', andreNote: 'I lignende farge. Sjekk at stoff og utgave er lik før du sammenligner.', historikk: prisfil(`${q.fil}-${q.id % 40}`).then(f => ({ h: f[id][0], andre: f[id][1].map(x => ({ butikk: B[x[0]], pris: x[1], url: x[2] })) })) });
 }
-const GRAF = '<svg viewBox="0 0 20 16" aria-hidden="true"><path d="M3 15V8M10 15V2M17 15v-5"/></svg>';
 function kort({ q, o }, i, m) {
   const farger = new Set(q.tilbud.map(x => x[0].join())).size, hos = S.om.butikker[o[2]];
-  return `<article data-id="${esc(folgId(q, o))}" data-u="${esc(o[3])}"><button type="button" class="bilde" data-pris tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</button>
-<h3 class="navn"><span>${esc(q.navn)}</span><button type="button" class="prisknapp" data-pris aria-label="${kr(o[1])}, se prishistorikk" title="Se prishistorikk">${kr(o[1])}${GRAF}</button></h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
+  return `<article data-id="${esc(folgId(q, o))}" data-u="${esc(o[3])}"><a class="bilde" href="${esc(o[3])}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</a>
+<h3 class="navn"><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">${esc(q.navn)}</a>${Pris.prisknapp(folgId(q, o), o[1])}</h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
 ${Pris.dom(o[7] && { ...o[7], h: 0 })}
-<div class="valg"><button type="button" data-pris>Se prishistorikk</button><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></div></article>`;
+<div class="valg"><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></div></article>`;
 }
 /* ---- Ønskene ---- */
 const antallValg = f => f.tre.length + f.farge.length + f.stil.length + (S.sted === 'mobel' ? 0 : f.type.length) + f.krav.length + (f.designer ? 1 : 0) + (f.pris ? 1 : 0);

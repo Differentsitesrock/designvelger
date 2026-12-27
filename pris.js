@@ -36,6 +36,9 @@ const Pris = (() => {
   }
   /* v = { navn, under, bilde, pris, butikk, url, id, pd, andre: [{ butikk, pris, url }], andreTittel, historikk: løfte om [[dag, pris], ...] } */
   let vindu = null;
+  const aapne = id => `<button type="button" class="pf" data-pris="${esc(id)}" aria-haspopup="dialog">Se prisgraf</button>`; /* åpner vinduet gjennom O.vindu(id) */
+  /* Prisen selv som knapp, med grafikon. Bilde og navn på kortet skal være lenker rett til butikken i ny fane. */
+  const prisknapp = (id, pris) => `<button type="button" class="prisknapp" data-pris="${esc(id)}" aria-haspopup="dialog" aria-label="${kr(pris)}, se prisgraf" title="Se prisgraf"><span>${kr(pris)}</span><i><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M3 15V8M10 15V2M17 15v-5"/></svg></i></button>`;
   function vis(v) {
     if (!vindu) {
       vindu = document.createElement('dialog'); vindu.className = 'pv'; vindu.setAttribute('aria-labelledby', 'pv-navn'); document.body.append(vindu);
@@ -45,7 +48,7 @@ const Pris = (() => {
       vindu.addEventListener('keydown', e => { const g = e.target.closest?.('.pg'), d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e6, End: 1e6 }[e.key]; if (g && d) { e.preventDefault(); pek(g, +g.dataset.n + d); } });
       vindu.addEventListener('close', () => document.documentElement.classList.remove('pv-apen'));
     }
-    vindu.innerHTML = `<div class="pv-inn"><button type="button" class="pv-lukk" aria-label="Lukk">Lukk</button><div class="pv-topp">${v.bilde ? `<img src="${esc(v.bilde)}" alt="">` : ''}<div><h2 id="pv-navn">${esc(v.navn)}</h2><p>${esc(v.under)}</p><p class="pv-pris"><b>${kr(v.pris)}</b> hos ${esc(v.butikk)}</p></div></div><div class="pv-graf"><p>Henter prisene …</p></div><div class="pv-andre"></div><div class="pv-bunn"><a class="pv-til" href="${esc(v.url)}" target="_blank" rel="sponsored noopener">Se hos ${esc(v.butikk)}</a>${knapp(v.id)}</div></div>`;
+    vindu.innerHTML = `<div class="pv-inn"><button type="button" class="pv-lukk" aria-label="Lukk">Lukk</button><div class="pv-topp">${v.bilde ? `<img src="${esc(v.bilde)}" alt="" onerror="this.remove()"${v.skjulRef ? ' referrerpolicy="no-referrer"' : ''}>` : ''}<div><h2 id="pv-navn">${esc(v.navn)}</h2><p>${esc(v.under)}</p><p class="pv-pris"><b>${kr(v.pris)}</b> hos ${esc(v.butikk)}</p></div></div><div class="pv-graf"><p>Henter prisene …</p></div><div class="pv-andre"></div><div class="pv-bunn"><a class="pv-til" href="${esc(v.url)}" target="_blank" rel="sponsored noopener">Se hos ${esc(v.butikk)}</a>${knapp(v.id)}</div></div>`;
     document.documentElement.classList.add('pv-apen'); vindu.showModal(); vindu.scrollTop = 0; const her = vindu.firstChild;
     v.historikk.then(({ h, andre }) => {
       if (vindu.firstChild !== her) return;
@@ -69,6 +72,7 @@ const Pris = (() => {
   }
   function start(o) {
     O = o; tegn();
+    if (o.vindu) document.addEventListener('click', e => { const b = e.target.closest?.('[data-pris]'), v = b && o.vindu(b.dataset.pris); if (v) vis(v); });
     document.addEventListener('click', e => {
       const b = e.target.closest?.('[data-folg]'); if (!b) return; const id = b.dataset.folg, v = les(), n = O.finn(id);
       if (v[id]) delete v[id]; else if (n) v[id] = { ...n.husk, navn: n.navn, pris: n.pris, dag: new Date().toISOString().slice(0, 10) };
@@ -77,6 +81,6 @@ const Pris = (() => {
       document.querySelectorAll('.pf[data-folg]').forEach(k => { if (k.dataset.folg === id) k.outerHTML = knapp(id); }); document.querySelector(`.pf[data-folg="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
     });
   }
-  return { tegn: () => O && tegn(), bra, dom, vis, graf, kurve, knapp, start, kr, liste: les };
+  return { tegn: () => O && tegn(), bra, dom, vis, aapne, prisknapp, graf, kurve, knapp, start, kr, liste: les };
 })();
 globalThis.Pris = Pris;
