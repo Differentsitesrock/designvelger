@@ -1,3 +1,4 @@
+globalThis.ANNONSE={"bobohome.no": "https://www.partner-ads.com/no/klikbanner.php?partnerid=58469&bannerid=111035&htmlurl="};
 /* Designvelger. To veier inn: «jeg har en ledig plass» (plassen er spørsmålet, møbelet er svaret) og «jeg leter etter et møbel» (typen og kravene først, målene er frivillige).
    Hard regel: et møbel vises bare når bredde, dybde og høyde alle er innenfor målene som er skrevet inn. guard.js prøver dette mot alle varer før publisering. */
 const IKON = {
