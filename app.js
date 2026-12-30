@@ -198,11 +198,13 @@ function bevis(q, m, o) {
   if (m.some(n => n !== 999)) L.push(plass(q, m)); return L.map(([ja, t]) => `<li>${ja ? HAKE : NEI}<span>${esc(t)}</span></li>`).join('');
 }
 const bildeAv = o => o[4];
+/* Annonselenker (annonse.json, lagt inn av build_dist.py): byttes først når lenken skrives ut. Rangeringen ser bare butikkens egen adresse. Merkingen ligger i felles/pris.css. */
+const til = u => { const l = (globalThis.ANNONSE || {})[new URL(u).host.replace(/^www\./, '')]; return l ? l + u : u; };
 /* Følg prisen: samme møbel i samme farge. Filen huskes, så listen kan hentes uten å laste hele utvalget. */
 const folgId = (q, o) => q.id + '|' + o[0].join('-');
 function fulgt(id) {
   const [nr, kode] = id.split('|');
-  for (const [fil, p] of Object.entries(S.filer)) { const q = p.klar?.find(q => q.id === +nr), o = q?.tilbud.find(o => o[0].join('-') === kode); if (o && S.om) return { navn: q.navn, pris: o[1], url: o[3], butikk: S.om.butikker[o[2]], husk: { fil } }; }
+  for (const [fil, p] of Object.entries(S.filer)) { const q = p.klar?.find(q => q.id === +nr), o = q?.tilbud.find(o => o[0].join('-') === kode); if (o && S.om) return { navn: q.navn, pris: o[1], url: til(o[3]), butikk: S.om.butikker[o[2]], husk: { fil } }; }
   return null;
 }
 async function visFulgte() {
@@ -215,14 +217,14 @@ const PF = {}, prisfil = n => PF[n] ||= fetch(`data/pris/${n}.json`).then(r => {
 function apnePris(id, bilde) {
   const [nr, kode] = id.split('|'); let q, o; for (const p of Object.values(S.filer)) for (const x of p.klar || []) if (x.id === +nr && (o = x.tilbud.find(o => o[0].join('-') === kode && o[3] === S.lenke))) { q = x; break; }
   if (!q) return; const B = S.om.butikker;
-  Pris.vis({ id, navn: q.navn, under: `${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm`, bilde, pris: o[1], butikk: B[o[2]], url: o[3], pd: o[7], andreTittel: 'Andre butikker med samme møbel', andreNote: 'I lignende farge. Sjekk at stoff og utgave er lik før du sammenligner.', historikk: prisfil(`${q.fil}-${q.id % 40}`).then(f => ({ h: f[id][0], andre: f[id][1].map(x => ({ butikk: B[x[0]], pris: x[1], url: x[2] })) })) });
+  Pris.vis({ id, navn: q.navn, under: `${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm`, bilde, pris: o[1], butikk: B[o[2]], url: til(o[3]), pd: o[7], andreTittel: 'Andre butikker med samme møbel', andreNote: 'I lignende farge. Sjekk at stoff og utgave er lik før du sammenligner.', historikk: prisfil(`${q.fil}-${q.id % 40}`).then(f => ({ h: f[id][0], andre: f[id][1].map(x => ({ butikk: B[x[0]], pris: x[1], url: til(x[2]) })) })) });
 }
 function kort({ q, o }, i, m) {
   const farger = new Set(q.tilbud.map(x => x[0].join())).size, hos = S.om.butikker[o[2]];
-  return `<article data-id="${esc(folgId(q, o))}" data-u="${esc(o[3])}"><a class="bilde" href="${esc(o[3])}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</a>
-<h3 class="navn"><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">${esc(q.navn)}</a>${Pris.prisknapp(folgId(q, o), o[1])}</h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
+  return `<article data-id="${esc(folgId(q, o))}" data-u="${esc(o[3])}"><a class="bilde" href="${esc(til(o[3]))}" target="_blank" rel="sponsored noopener" tabindex="-1" aria-hidden="true"><img src="${esc((globalThis.BILDE || bildeAv)(o, q))}" alt="" loading="lazy" decoding="async">${i === 0 && S.f.sorter === 'best' ? `<span>${S.sted === 'mobel' && !m.some(n => n !== 999) ? 'Beste treff' : 'Passer best'}</span>` : ''}</a>
+<h3 class="navn"><a href="${esc(til(o[3]))}" target="_blank" rel="sponsored noopener">${esc(q.navn)}</a>${Pris.prisknapp(folgId(q, o), o[1])}</h3><p class="dempet">${TYPER[q.t]}, ${cm(q.b)} × ${cm(q.d)} × ${cm(q.h)} cm${farger > 1 ? `, ${farger} farger` : ''}</p><ul>${bevis(q, m, o)}</ul>
 ${Pris.dom(o[7] && { ...o[7], h: 0 })}
-<div class="valg"><a href="${esc(o[3])}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></div></article>`;
+<div class="valg"><a href="${esc(til(o[3]))}" target="_blank" rel="sponsored noopener">Se hos ${esc(hos)}</a></div></article>`;
 }
 /* ---- Ønskene ---- */
 const antallValg = f => f.tre.length + f.farge.length + f.stil.length + (S.sted === 'mobel' ? 0 : f.type.length) + f.krav.length + (f.designer ? 1 : 0) + (f.pris ? 1 : 0);
