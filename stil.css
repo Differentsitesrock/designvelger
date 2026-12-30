@@ -119,4 +119,8 @@ h1{font-size:clamp(25px,7.9vw,40px)}.sok label{padding-left:9px}.sok input{font-
 :root{--pd-god:#E1E8DD;--pd-obs:#F1DFD3;--pd-ro:#ECE9E1;--pf-ned:#3C5A44;--pf-opp:#7A2E1F}
 .kort .pd{margin-top:14px;font-size:15px}:root{--pv-flate:#FDFCF9;--pv-knapp:#2E3631}.pf-liste{max-width:1240px;margin:36px auto 0;padding:0 28px}.pf-liste h2{margin:0;font-size:24px;letter-spacing:-.02em}
 @media(max-width:900px){.pf-liste{padding:0 20px}}
-.valg a[href*="partner-ads.com"]{gap:7px}.pv-til[href*="partner-ads.com"]{gap:7px}
+/* Annonselenker merkes én gang per kort, som på Tekvelger: liten tekst rett under butikklenken. */
+body .navn a[href*="partner-ads.com"]::after{content:none}
+body .valg a[href*="partner-ads.com"],body .pv-til[href*="partner-ads.com"]{position:relative}body .pv-til[href*="partner-ads.com"]{margin-bottom:18px}.pv-bunn:has([href*="partner-ads.com"]){align-items:flex-start}
+body .valg a[href*="partner-ads.com"]::after,body .pv-til[href*="partner-ads.com"]::after{content:"Annonselenke";position:absolute;left:0;top:100%;margin-top:-4px;font-size:12px;line-height:16px;font-weight:400;opacity:1;color:var(--dempet);text-decoration:none}
+body .pv-til[href*="partner-ads.com"]::after{margin-top:3px}

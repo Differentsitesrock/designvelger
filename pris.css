@@ -25,5 +25,5 @@
 .prisknapp i{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--pd-ro,#f2f3f1)}.prisknapp:hover i{background:var(--pd-god,#fff1d6)}.prisknapp svg{width:18px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
 
 /* Lenker som gir provisjon merkes alltid (markedsføringsloven § 3). Bildelenken til samme vare står ved siden av navnet og knappen. */
-a[href*="partner-ads.com"]:not(:has(img))::after{content:" (annonselenke)";font-size:.8em;font-weight:400;opacity:.85}
+a[href*="partner-ads.com"]:not(:has(img))::after{content:" (annonse)";font-size:12px;font-weight:400}
 a.btn[href*="partner-ads.com"]::after{content:"Annonselenke";display:block;font-size:.72em;line-height:1.2}
