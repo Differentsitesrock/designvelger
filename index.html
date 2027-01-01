@@ -18,6 +18,7 @@
 <body>
 <header class="hero" id="topp">
 <div class="scene" id="scene" aria-hidden="true"><div class="gulv"></div></div>
+<div class="titt" id="titt" aria-hidden="true"></div>
 <div class="bytt" id="bytt"></div>
 <div class="tekst">
 <div class="logo">Designvelger</div>
@@ -40,10 +41,11 @@
 <div class="steder" id="steder"></div>
 <div class="steder typer" id="typer" role="group" aria-labelledby="hvor" hidden></div>
 <div class="onskedel" id="onskedel">
+<div id="formrad" role="group" aria-labelledby="formspor" hidden><h2 class="maalspor" id="formspor">Hvilken form?</h2><div class="former" id="former"></div></div>
 <h2 class="maalspor" id="maalspor">Hvor stort kan det være?</h2>
 <div class="onske" id="plassrad" role="group" aria-label="Største mål" hidden><span>Største mål</span><div class="kravmaal"><label>Bredde<input id="krav-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Dybde<input id="krav-d" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Høyde<input id="krav-h" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet">I cm. Fyll bare inn hvis møbelet skal passe et bestemt sted.</p><p class="feil" id="kravfeil" role="alert"></p></div></div>
 <div id="bordrad" role="group" aria-labelledby="maalspor" hidden><div class="onske typene" id="lengder" role="group" aria-label="Lengde"></div>
-<div class="egne"><label>Annen lengde<input id="bord-l" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Bredde, høyst<input id="bord-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet" id="bordhjelp" aria-live="polite"></p></div><p class="feil" id="bordfeil" role="alert"></p></div>
+<div class="egne"><label><span id="annet">Annen lengde</span><input id="bord-l" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Bredde, høyst<input id="bord-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet" id="bordhjelp" aria-live="polite"></p></div><p class="feil" id="bordfeil" role="alert"></p></div>
 </div>
 <div class="typerad" id="typerad" role="group" aria-labelledby="typenavn"><h2 id="typenavn">Møbeltype</h2><div class="onske typene" id="typevalg"></div></div>
 <button type="button" class="filterknapp" id="filterknapp" aria-expanded="false" aria-controls="filterrad"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 4.5h7m4 0h3M1 11.500h3m4 0h7"/><circle cx="10" cy="4.5" r="2"/><circle cx="6" cy="11.5" r="2"/></svg><span id="filtertekst">Filtrer og sorter</span></button>

@@ -167,10 +167,18 @@ body .pv-til[href*="partner-ads.com"]::after{margin-top:3px}
 @media(max-width:360px){.typer button{font-size:13px}}
 .steder [aria-pressed=true]:hover{background:#E6EBE3}
 
-/* «Jeg leter etter et møbel»: ingen tegning øverst, så boksen med møbeltypene kommer rett under bryteren. Veggen og gulvet er de samme. */
-.hero.uten{display:block;height:auto}.uten .scene{position:absolute;inset:0;height:auto}.uten .sted-i{display:none}.uten .gulv{height:84px}
-.uten .tekst{padding-bottom:156px}.uten+.panel{margin-top:-128px}
-@media(max-width:760px){.uten .tekst{padding-bottom:140px}.uten+.panel{margin-top:-120px}}
+/* «Jeg leter etter et møbel»: veggen og gulvet står helt i ro når man bytter vei, og boksen ligger oppå. Skjemaet er borte, så høyden på det (110,5 px) legges til der toppen følger teksten. Møbelet man leter etter, titter opp bak boksen (#titt). --u: piksler per cm, --v: hvor høyt det kan stikke opp. */
+.titt{display:none}
+.hero.uten{display:block;height:auto;background:none}.uten .scene{position:absolute;inset:0 0 auto;height:var(--H);background:var(--vegg);z-index:-1}.uten .sted-i{display:none}
+.uten .tekst{padding-bottom:28px}.uten+.panel{margin-top:0}
+.uten .titt{--bm:min(540px,43vw);--vm:232px;--u:min(2.6px,var(--bm) / var(--b));--v:min(var(--ho) * var(--u) * .9,var(--vm));display:block;position:absolute;z-index:1;bottom:0;left:calc(var(--C) - var(--b) / 2 * var(--u));width:calc(var(--b) * var(--u));height:var(--v)}
+.titt svg{position:absolute;top:0;left:0;width:100%;height:auto;display:block}.titt.opp svg{animation:opp .7s cubic-bezier(.2,.8,.25,1)}@keyframes opp{from{transform:translateY(calc(var(--v) + 6px))}}
+@media(max-width:1080px){.uten .scene{height:calc(100% + 110.5px + 228 * var(--s) + 78px)}.uten .tekst{padding-bottom:20px}.uten .titt{--bm:calc(100vw - 530px);left:auto;right:calc(32px + (var(--bm) - var(--b) * var(--u)) / 2)}}
+@media(max-width:760px){.uten .scene{height:calc(100% - 78px + 110.5px + 228 * var(--s) + 78px)}.uten .tekst{padding-bottom:98px}.uten .titt{--bm:200px;--vm:78px;--u:min(1.15px,var(--bm) / var(--b));right:32px}}
 /* Lengden på spisebordet: de vanlige lengdene som knapper, og et felt for resten. */
 #lengder{margin:0;position:relative}.egne{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:12px}.egne label{display:flex;align-items:center;gap:8px;font-size:16px}.egne input{width:76px;height:44px;border:1px solid #CFCBBF;border-radius:10px;background:var(--flate);text-align:center;font-size:18px;font-weight:500}.egne input::placeholder{color:#767C75;font-size:15px;font-weight:400}.egne p{margin:0;font-size:15px}#bordfeil{margin:8px 0 0;color:#7A2E1F}#bordfeil:empty{display:none}
 @media(max-width:760px){#lengder{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}#lengder button{flex:none;white-space:nowrap}.egne label{flex:1;display:grid;gap:3px;font-size:15px}.egne input{width:100%}.egne p{flex-basis:100%}}
+/* Formen på spisebordet: fliser med bordet sett ovenfra. */
+.former{display:grid;grid-template-columns:repeat(4,132px);gap:10px;margin:0 0 20px}.former button{border:1px solid #DED9CD;background:none;padding:10px 8px 8px;border-radius:12px;color:var(--dempet);font-size:15px;line-height:1.25;text-align:center}.former svg{display:block;width:100%;height:38px;margin:0 auto 5px;fill:none;stroke:currentColor;stroke-width:1.6}.former button:hover{color:var(--blekk);border-color:#B9B4A6}.former [aria-pressed=true]{background:#E6EBE3;border-color:#E6EBE3;color:var(--blekk);font-weight:600}
+.egne label[hidden]{display:none}
+@media(max-width:760px){.former{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.former button{font-size:14px;padding:9px 2px 8px}.former svg{height:32px}}

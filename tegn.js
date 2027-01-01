@@ -1,6 +1,6 @@
 /* Egne møbeltegninger, sett rett forfra, i cm. Ingen av dem gjengir en bestemt modell. */
 const lys = (h, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
-function tegning(t, b, h, farge) {
+function tegning(t, b, h, farge, form) {
   const F = farge || null, f = k => F ? lys(F, k) : 'rgba(255,255,255,.35)', S = [];
   const r = (x, y, w, hh, k = 1, rx = .6, ekstra = '') => S.push(`<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="${rx}" fill="${k === null ? 'none' : f(k)}" ${ekstra}/>`), p = (d, k = null) => S.push(`<path d="${d}" fill="${k === null ? 'none' : f(k)}"/>`);
   const bein = (y, n = 2, w = 3.2) => { for (let i = 0; i < n; i++) { const x = 7 + (b - 14 - w) * i / (n - 1), v = i === 0 ? -1.6 : i === n - 1 ? 1.6 : 0; p(`M${x} ${y}h${w}l${v - .6} ${h - y}h-${w - 1.2}z`, .8); } };
@@ -18,7 +18,9 @@ function tegning(t, b, h, farge) {
   if (t === 6) { bein(6, 2, 4); r(0, 0, b, 6, 1.06, 2.5); }
   if (t === 7) { bein(h * .9, 2); r(0, 0, b, h * .9); skuffer(2, 2.5, b - 4, h * .9 - 5, 3); }
   if (t === 10 || t === 11) { const a = t === 10 ? 13 : 9, n = t === 10 ? (b > 190 ? 3 : 2) : 1, sy = h * .5; bein(h * .82, t === 10 ? 3 : 2); r(a * .6, 0, b - a * 1.2, h * .78, .95, 7); for (let i = 0; i < n; i++) { const w = (b - 2 * a) / n; r(a + i * w + .3, 4, w - .6, sy - 2, 1.05, 5); r(a + i * w + .3, sy, w - .6, h * .17, 1.08, 4); } r(a, h * .67, b - 2 * a, h * .15, .95, 1.5); r(0, h * .3, a + 1, h * .52, 1, 5); r(b - a - 1, h * .3, a + 1, h * .52, 1, 5); }
-  if (t === 13) { const w = Math.max(4, b * .028); r(b * .1, 4, b * .8, 6, .9, .4); p(`M${b * .07} 4h${w}l-2 ${h - 4}h-${w - 2}zM${b * .93} 4h-${w}l2 ${h - 4}h${w - 2}z`, .82); r(0, 0, b, 4, 1.08, 1.2); }
+  /* Runde og ovale bord står på en søyle. */
+  if (t === 13 && (form === 'r' || form === 'o')) { const c = b / 2, k = Math.min(1.5, b / 120), x = n => c + n * k, g = h - 21; p(`M${x(-4)} 6H${x(4)}L${x(6)} ${h - 19}H${x(-6)}z`, .88); p(`M${x(-6)} ${g}q${-3 * k} 12 ${-26 * k} 21H${x(32)}q${-23 * k} -9 ${-26 * k} -21z`, .88); p(`M${b * .12} 4.5H${b * .88}l-6 4H${b * .12 + 6}z`, .84); r(0, 0, b, 4.5, 1.08, 2.2); }
+  else if (t === 13) { const w = Math.max(4, b * .028); r(b * .1, 4, b * .8, 6, .9, .4); p(`M${b * .07} 4h${w}l-2 ${h - 4}h-${w - 2}zM${b * .93} 4h-${w}l2 ${h - 4}h${w - 2}z`, .82); r(0, 0, b, 4, 1.08, 1.2); }
   if (t === 12) { const s = h * .56; p(`M6 2q${b / 2 - 6} -4 ${b - 12} 0l1 9q-${b / 2 - 5} -4 -${b - 10} 0z`, 1.06); for (let i = 1; i < 6; i++) p(`M${7 + (b - 14) * i / 6} 9V${s}`); p(`M7 9V${s}M${b - 7} 9V${s}`); p(`M6 ${s + 3}h3.4l-2.4 ${h - s - 3}h-2.400zM${b - 6} ${s + 3}h-3.4l2.4 ${h - s - 3}h2.400z`, .85); p(`M7 ${h * .8}h${b - 14}`); r(3, s, b - 6, 5, 1.04, 2.2); }
   return `<svg viewBox="0 0 ${b} ${h}" overflow="visible" fill-rule="evenodd" stroke="${F ? '#5B4B3A' : '#4A4034'}" stroke-width="${F ? 1.15 : 1.7}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${S.join('').replace(/<(rect|path) /g, '<$1 vector-effect="non-scaling-stroke" ')}</svg>`;
 }
