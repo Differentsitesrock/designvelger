@@ -43,13 +43,23 @@
 <section class="panel" aria-labelledby="hvor">
 <div class="overskr"><h2 id="hvor">Hvor skal det stå?</h2><button type="button" id="spill"></button></div>
 <div class="steder" id="steder"></div>
-<div class="pris"><label for="pris">Hvor mye vil du bruke?</label><input type="range" id="pris" min="0" max="13" step="1" value="13"><output id="pristekst" for="pris">Alle priser</output></div>
 <div class="onskedel" id="onskedel">
-<div id="onsketittel"><h2>Har du noen ønsker?</h2>
-<p class="dempet" id="vetikke">Hopp gjerne over. Da viser vi alt som får plass.</p></div>
-<div id="onsker"></div>
 <div class="onske" id="plassrad" role="group" aria-label="Største mål" hidden><span>Største mål</span><div class="kravmaal"><label>Bredde<input id="krav-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Dybde<input id="krav-d" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Høyde<input id="krav-h" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet">I cm. Fyll bare inn hvis møbelet skal passe et bestemt sted.</p><p class="feil" id="kravfeil" role="alert"></p></div></div>
-<button type="button" class="hoved" id="vis">Vis møblene</button>
+</div>
+<div class="typerad" id="typerad" role="group" aria-labelledby="typenavn"><h2 id="typenavn">Møbeltype</h2><div class="onske typene" id="typevalg"></div></div>
+<button type="button" class="filterknapp" id="filterknapp" aria-expanded="false" aria-controls="filterrad"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 4.5h7m4 0h3M1 11.500h3m4 0h7"/><circle cx="10" cy="4.5" r="2"/><circle cx="6" cy="11.5" r="2"/></svg><span id="filtertekst">Filtrer og sorter</span></button>
+<div class="slor" id="slor"></div>
+<div class="filterrad" id="filterrad" role="group" aria-label="Filtre">
+<div class="skuffhode"><h2>Filtrer og sorter</h2><button type="button" id="lukk" aria-label="Lukk"><svg width="18" height="18" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button></div>
+<div class="fp fp-pris"><button type="button" class="hode" id="hode-pris" data-apne="pris" aria-expanded="false" aria-controls="felt-pris"><span>Pris<b id="prisvalg"></b></span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5l4.5 4.500L11.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="tom" id="tom-pris" data-tom="pris" aria-label="Fjern pris" hidden><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="felt" id="felt-pris" hidden><div class="pristopp"><h2>Pris</h2><output id="pristekst" for="pris">Alle priser</output></div>
+<div class="soyler" id="soyler" aria-hidden="true"></div>
+<input type="range" id="pris" min="0" step="1" value="25" max="25" aria-label="Høyeste pris">
+<div class="akse" aria-hidden="true"><span>500 kr</span><span>5 000 kr</span><span>40 000 kr+</span></div>
+<button type="button" class="vis" data-lukk>Vis møblene</button></div></div>
+<div id="onsker"></div>
+<button type="button" class="lenke" id="tom-alle" data-tom="" hidden>Nullstill filtre</button>
+<div id="sortplass"></div>
+<div class="skufffot"><button type="button" class="vis" data-lukk>Vis møblene</button></div>
 </div>
 </section>
 <section class="pf-liste" id="folger" hidden></section>
@@ -57,7 +67,7 @@
 <section id="svar">
 <h2 id="overskrift"></h2>
 <p class="dempet" id="antall" aria-live="polite">Henter møblene …</p>
-<div class="linje"><div class="valgte" id="valgte"></div><button type="button" class="lenke" id="endre">Endre valgene</button><label class="sorter"><span>Sorter etter</span><select id="f-sorter"></select></label></div>
+<div class="linje" id="linje"><div class="valgte" id="valgte"></div><button type="button" class="lenke" id="endre">Endre målene</button><label class="sorter" id="sorter"><span>Sorter etter</span><select id="f-sorter"></select></label></div>
 <div class="kort" id="kort"></div>
 <button type="button" class="flere" id="flere" hidden>Vis flere møbler</button>
 </section>

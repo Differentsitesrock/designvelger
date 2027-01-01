@@ -23,7 +23,9 @@ const STEDER = {
   designstol: { navn: 'Designstol', maal: [100, 90, 110], z: 1.32, typer: [11, 12] },
   /* Den andre veien: ingen plass er oppgitt, så målene er fri (999) til noen skriver dem inn. */
   mobel: { navn: 'Et møbel', maal: [999, 999, 999], z: 1.32, typer: [1, 4, 5, 3, 2, 0, 9, 8, 6, 7, 10, 11, 12] } };
-const NOKLER = Object.keys(STEDER).filter(k => k !== 'mobel');
+/* Klesskap er et møbel, ikke et sted, og velges som type. Det står igjen i STEDER for gamle adresser. */
+const NOKLER = ['vegg', 'nisje', 'vindu', 'skratak', 'designstol'];
+const typeneI = t => [t];
 const FIL = { 0: ['klesskap'], 3: ['hoy'], 5: ['hoy'], 7: ['hoy'], 10: ['sofa'], 11: ['stol'], 12: ['dansk'] };
 const GRENSER = [['Bredden', 20, 600], ['Dybden', 10, 200], ['Høyden', 20, 320]];
 /* Ønskene. Alle er frivillige. Flere valg i samme rad betyr «eller», ulike rader betyr «og». Tallene er plasser i om.json sin fargeliste. */
@@ -33,7 +35,9 @@ const VALG = {
   stil: [['Lys nordisk', 1], ['Japandi', 2], ['Landlig nordisk', 4], ['Moderne', 8]],
   krav: [['Ekte tre', 'ekte'], ['Nordisk merke', 'nordisk'], ['Kjent designer', 'kjent']] };
 const TOM = () => ({ tre: [], farge: [], stil: [], type: [], krav: [], designer: '', pris: 0, sorter: 'best' });
-const PRISER = [1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 30000, 40000, 60000, 0]; /* 0 = ingen grense */
+/* f.pris er høyeste pris i kroner, 0 = ingen grense. PRISER er stegene: én søyle og ett sted på drageren for hvert, og den siste er alt over. */
+const PRISER = [500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 10000, 12500, 15000, 17500, 20000, 25000, 30000, 35000, 40000, 0];
+const pristekst = f => f.pris ? 'Høyst ' + kr(f.pris) : 'Alle priser';
 const SORT = [['best', 'Passer best'], ['pris', 'Lavest pris'], ['bredde', 'Bredest']];
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const kr = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0') + '\u00a0kr';
@@ -45,7 +49,7 @@ const lesRad = r => ({ id: r[0], t: r[1], navn: r[2], merke: r[3], land: r[4], d
 /* Klesskap, sofa og lenestol er med når plassen er stor nok til at de er et naturlig svar. */
 function typerFor(sted, m) {
   const T = STEDER[sted].typer; if (sted === 'klesskap' || sted === 'designstol' || sted === 'mobel') return T;
-  return T.concat(m[1] >= 55 && m[2] >= 180 ? [0] : [], sted !== 'nisje' && m[1] >= 75 && m[0] >= 60 ? [10, 11] : []);
+  return T.concat(m[1] >= 35 && m[2] >= 150 ? [0] : [], m[1] >= 75 && m[0] >= 60 ? [10, 11] : []);
 }
 /* type brukes bare når man leter etter et møbel: da hentes bare filen med den typen. */
 const filerFor = (sted, m, type) => sted === 'mobel' ? FIL[type] || ['lav'] : sted === 'designstol' ? ['dansk'] : sted === 'klesskap' ? ['klesskap'] : ['lav', 'hoy'].concat(typerFor(sted, m).includes(0) ? ['klesskap'] : [], typerFor(sted, m).includes(10) ? ['sofa', 'stol'] : []);
@@ -87,8 +91,9 @@ function tell(varer, sted, m, f) {
   const T = typerFor(sted, m), K = kodeneI(f), N = {}, inn = (k, n) => (N[k] ||= new Set()).add(n);
   for (const q of varer) {
     if (!T.includes(q.t) || !passer(q, m)) continue;
-    const ty = !f.type.length || f.type.includes(q.t), st = stilOk(q, f), kr = kravOk(q, f), de = !f.designer || q.designer === f.designer, o = !!tilbudFor(q, K, f.pris), n = navnet(q, sted);
+    const ty = !f.type.length || f.type.includes(q.t), st = stilOk(q, f), kr = kravOk(q, f), de = !f.designer || q.designer === f.designer, bill = tilbudFor(q, K, 0), o = !!tilbudFor(q, K, f.pris), n = navnet(q, sted);
     if (ty && st && kr && de) for (const rad of ['tre', 'farge']) VALG[rad].forEach((v, i) => { if (tilbudFor(q, v[1], f.pris)) inn(rad + i, n); });
+    if (bill && ty && st && kr && de) inn('pris' + PRISER.findIndex(x => !x || bill[1] <= x), n);
     if (!o) continue;
     if (ty && kr && de) VALG.stil.forEach((v, i) => { if (q.stil & v[1]) inn('stil' + i, n); });
     if (st && kr && de) inn('type' + q.t, n);
@@ -101,13 +106,14 @@ function tell(varer, sted, m, f) {
 /* ---- Tilstand ---- */
 const $ = id => document.getElementById(id);
 const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { sted: 'vegg', plass: 'vegg', type: 1, maal: {}, side: 0, demo: !rolig, vis: 9, om: null, treff: null, filer: {}, f: TOM() };
-const maalFor = k => S.maal[k] || STEDER[k].maal;
+const S = { sted: 'vegg', plass: 'vegg', type: 1, mine: [null, null, null], side: 0, apen: '', demo: !rolig, vis: 9, om: null, treff: null, filer: {}, f: TOM() };
+/* S.mine er målene brukeren selv har skrevet. De gjelder overalt, også når stedet byttes. Et felt som ikke er skrevet, viser stedets eksempel. */
+const maalFor = k => STEDER[k].maal.map((e, i) => i === 1 && STEDER[k].utenDybde ? 999 : S.mine[i] ?? e);
 const hent = n => S.filer[n] || (S.filer[n] = fetch('data/' + n + '.json').then(r => { if (!r.ok) throw Error(n); return r.json(); }).then(L => (S.filer[n].klar = L.map(r => ({ ...lesRad(r), fil: n })))).catch(e => { delete S.filer[n]; throw e; }));
 
 /* ---- Toppen ---- */
 /* Møbelet øverst er en egen tegning (tegn.js) av en type som passer stedet, aldri en bestemt vare. TEGN: hva vi tegner hvor. TEGNING: vanlig bredde og høyde, minste dybde for typen, og fargen når ingen er valgt. */
-const TEGN = { vegg: [1, 10, 4], nisje: [3, 5, 9], vindu: [1, 6, 9], skratak: [2, 1, 4], klesskap: [0], designstol: [11, 12] };
+const TEGN = { vegg: [1, 10, 4], nisje: [3, 0, 5], vindu: [1, 6, 9], skratak: [2, 1, 4], klesskap: [0], designstol: [11, 12] };
 const TEGNING = { 0: [240, 205, 45, '#F3F0EA'], 1: [200, 84, 35, '#D2B083'], 2: [130, 85, 35, '#D2B083'], 3: [100, 200, 22, '#D2B083'], 4: [190, 50, 30, '#80593F'], 5: [100, 195, 30, '#7D9274'], 6: [120, 45, 28, '#D2B083'], 7: [75, 125, 16, '#F3F0EA'], 8: [130, 78, 28, '#80593F'], 9: [140, 75, 45, '#D2B083'], 10: [215, 82, 80, '#DCCBB0'], 11: [80, 80, 65, '#7D9274'], 12: [52, 82, 45, '#80593F'] };
 const STREKFARGE = { tre: ['#D2B083', '#80593F', '#D8C39E', '#E3D0AB', '#DDB074', '#A5673A', '#D9AE84', '#D2B083', '#80593F'], farge: ['#F3F0EA', '#DCCBB0', '#B3B4AF', '#3A3B3A', '#7A5540', '#7D9274', '#7C96AB', '#B8655C', '#D9A441'] };
 const farge = t => { const i = S.f.tre[0], j = S.f.farge[0]; return i !== undefined && t !== 10 ? STREKFARGE.tre[i] : j !== undefined ? STREKFARGE.farge[j] : TEGNING[t][3]; };
@@ -121,7 +127,7 @@ function tegnbare(k) {
   const m = maalFor(k), mulig = k === 'mobel' ? [S.type] : S.f.type.length ? S.f.type : TEGN[k];
   return mulig.filter(t => maalTegning(t, m) && (S.treff?.k !== k || S.treff.T.has(t)));
 }
-globalThis.__GUARD__?.register('design', { STEDER, VALG, TOM, KRAV, tell, lesRad, typerFor, filerFor, finn, TEGN, TEGNING, maalTegning });
+globalThis.__GUARD__?.register('design', { STEDER, NOKLER, PRISER, VALG, TOM, KRAV, tell, lesRad, typerFor, filerFor, finn, TEGN, TEGNING, maalTegning });
 function tegnSted(k, bytte) {
   const el = $('sted-' + k), m = maalFor(k), T = tegnbare(k), t = T.length ? T[S.sted === k ? S.side % T.length : 0] : null, [b, h] = t === null ? [0, 0] : maalTegning(t, m), st = STEDER[k], fri = m[0] === 999 || m[2] === 999, W = fri ? b || 100 : m[0], Hc = fri ? h || 100 : m[2];
   el.style.cssText = `--z:${Math.min(st.z, 273 / W, (k === 'vindu' ? 116 : 209) / Hc)};--W:${W};--Hc:${Hc};--b:${b}`;
@@ -132,8 +138,7 @@ const enEt = t => ([0, 5, 7, 8, 9].includes(t) ? 'et ' : 'en ') + (t === 4 ? 'TV
 function tegnTopp(bytte) {
   tegnSted(S.sted, bytte); NOKLER.concat('mobel').forEach(k => $('sted-' + k).classList.toggle('pa', k === S.sted));
   const T = tegnbare(S.sted), t = T[S.side % (T.length || 1)];
-  $('bytt').innerHTML = !T.length ? '<p>Du finner møblene som passer, lenger ned.</p>' : `<p>${S.sted === 'mobel' ? 'Tegning av' : 'For eksempel'} <strong>${enEt(t)}</strong></p>` + (T.length > 1 ? '<button type="button" id="annet">Vis noe annet</button>' : '');
-  if (T.length > 1) $('annet').onclick = () => { stopp(); S.side++; tegnTopp(true); $('annet').focus({ preventScroll: true }); };
+  $('bytt').innerHTML = !T.length ? '<p>Du finner møblene som passer, lenger ned.</p>' : `<p>${S.sted === 'mobel' ? 'Tegning av' : 'For eksempel'} <strong>${enEt(t)}</strong></p>`;
   document.querySelectorAll('#steder button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.sted));
   $('steder').classList.toggle('gaar', S.demo);  $('antall').setAttribute('aria-live', S.demo ? 'off' : 'polite');
   $('spill').innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${S.demo ? 'M6 4v10M12 4v10' : 'M6 3.500v11l8.500-5.500z'}" ${S.demo ? 'stroke="#2E3631" stroke-width="2" stroke-linecap="round"' : 'fill="#2E3631"'}/></svg>`;
@@ -144,11 +149,11 @@ function visVei() {
   const mo = S.sted === 'mobel'; document.querySelectorAll('#bryter button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.vei === 'mobel') === mo));
   $('tittel').innerHTML = mo ? 'Finn møbelet du<br>har sett for deg' : 'Finn møbelet som passer<br>plassen du har ledig'; $('sporsmal').textContent = mo ? 'Hva slags møbel leter du etter?' : 'Hvor stor er din ledige plass?';
   $('sokplass').hidden = $('sokmobel').hidden = false; (mo ? $('sokplass') : $('sokmobel')).hidden = true;
-  $('hvor').textContent = mo ? 'Hva må møbelet ha?' : 'Hvor skal det stå?'; ['spill', 'steder', 'onsketittel'].forEach(i => { $(i).hidden = mo; }); $('plassrad').hidden = !mo; $('onskedel').classList.toggle('alene', mo);
+  $('hvor').textContent = mo ? 'Hvor stort kan det være?' : 'Hvor skal det stå?'; ['spill', 'steder'].forEach(i => { $(i).hidden = mo; }); $('plassrad').hidden = !mo; $('onskedel').classList.toggle('alene', mo); $('onskedel').hidden = !mo;
 }
 function visFelt() {
   visVei(); if (S.sted === 'mobel') { visSok(); maalFor('mobel').forEach((n, i) => { const e = $('krav-' + 'bdh'[i]); if (e !== document.activeElement) e.value = n === 999 ? '' : n; }); return; }
-  $('maal-d').closest('label').hidden = !!STEDER[S.sted].utenDybde; maalFor(S.sted).forEach((n, i) => { const e = $('maal-' + 'bdh'[i]); if (e !== document.activeElement) e.value = n; }); }
+  $('maal-d').closest('label').hidden = !!STEDER[S.sted].utenDybde; maalFor(S.sted).forEach((n, i) => { const e = $('maal-' + 'bdh'[i]); if (e !== document.activeElement) e.value = n; });  }
 /* Søkefeltet viser det samme som er valgt under: ett treslag eller én farge, eller «Flere valgt». */
 function visSok() {
   const f = S.f, v = f.tre.map(i => 'tre' + i).concat(f.farge.map(i => 'farge' + i)), gr = (n, r) => `<optgroup label="${n}">${VALG[r].map((x, i) => `<option value="${r + i}"${v.length === 1 && v[0] === r + i ? ' selected' : ''}>${x[0]}</option>`).join('')}</optgroup>`;
@@ -157,27 +162,37 @@ function visSok() {
 }
 /* På smale skjermer følger raden med steder etter, så stedet som vises alltid er synlig. */
 function rull() { const r = $('steder'), b = r.children[NOKLER.indexOf(S.sted)]; if (b && r.scrollWidth > r.clientWidth + 4) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: rolig ? 'auto' : 'smooth' }); }
-function visPris() { const i = PRISER.indexOf(S.f.pris), t = S.f.pris ? 'Høyst ' + kr(S.f.pris) : 'Alle priser'; $('pris').max = PRISER.length - 1; $('pris').value = i; $('pris').style.cssText = '--andel:' + i / (PRISER.length - 1); $('pris').setAttribute('aria-valuetext', t); $('pristekst').textContent = t; }
+/* Prisvelgeren: tynne søyler på en strek, og en drager for høyeste pris. Søylene viser antallet i hvert steg når de andre valgene står som nå. */
+function settPris(i) { stopp(); S.f.pris = PRISER[i]; S.side = 0; S.vis = 9; tegnTopp(true); tegnSvar(); }
+function visPris(N) {
+  const til = PRISER.indexOf(S.f.pris), T = PRISER.map((_, i) => N['pris' + i] || 0), mest = Math.max(1, ...T); $('pristekst').textContent = pristekst(S.f); $('prisvalg').textContent = S.f.pris ? pristekst(S.f).toLowerCase() : ''; $('hode-pris').classList.toggle('paa', !!S.f.pris); $('tom-pris').hidden = !S.f.pris; document.querySelectorAll('.vis').forEach(x => { x.textContent = visTekst(); }); { const n = antallValg(S.f) - (S.sted === 'mobel' ? 0 : S.f.type.length); $('tom-alle').hidden = !n; $('filtertekst').textContent = 'Filtrer og sorter' + (n ? ` (${n})` : ''); } $('pris').value = til; $('pris').style.cssText = `--andel:${til / (PRISER.length - 1)}`; $('pris').setAttribute('aria-valuetext', pristekst(S.f));
+  PRISER.forEach((p, i) => { const e = $('soyler').children[i]; e.classList.toggle('inne', i <= til); e.querySelector('i').style.height = T[i] ? Math.max(3, 52 * T[i] / mest) + 'px' : '0'; e.title = `${T[i]} ${i ? p ? `fra ${kr(PRISER[i - 1])} til ${kr(p)}` : `over ${kr(PRISER[i - 1])}` : `under ${kr(p)}`}`; e.setAttribute('aria-label', `${p ? 'Høyst ' + kr(p) : 'Alle priser'} (${e.title})`); });
+}
 const rullTil = id => $(id).scrollIntoView({ behavior: rolig ? 'auto' : 'smooth' });
 function stopp() { if (S.demo) { S.demo = false; tegnTopp(true); } }
 function tilSted(k, demo) {
-  S.sted = k; if (k !== 'mobel') S.plass = k; S.side = 0; S.vis = 9; S.f.type = k === 'mobel' ? [S.type] : []; S.f.designer = ''; if (k === 'designstol') { S.f.stil = []; S.f.krav = []; } if (!demo) { S.demo = false; adresse(); }
+  const fra = S.sted; S.sted = k; if (k !== 'mobel') S.plass = k; S.side = 0; S.vis = 9; /* Valgt type følger med mellom stedene når den kan stå der. */ if (k === 'mobel') { if (fra !== 'mobel' && S.f.type.length) S.type = S.f.type[0]; S.f.type = typeneI(S.type); } else S.f.type = fra === 'mobel' ? [] : S.f.type.filter(t => typerFor(k, maalFor(k)).includes(t)); S.f.designer = ''; if (k === 'designstol') { S.f.type = []; S.f.stil = []; S.f.krav = []; } if (!demo) { S.demo = false; adresse(); }
   $('feil').textContent = ''; tegnTopp(); visFelt(); rull(); tegnSvar();
 }
 /* Adressen kan deles: #nisje-104x45x205, #vegg-220x100 uten dybde, og #mobel-skjenk eller #mobel-skjenk-160x0x90, der 0 betyr fritt. */
 const kortnavn = t => TYPER[t].toLowerCase();
 function adresse() { try { if (S.sted === 'mobel') { const m = maalFor('mobel'); history.replaceState(null, '', '#mobel-' + kortnavn(S.type) + (m.some(n => n !== 999) ? '-' + m.map(n => n === 999 ? 0 : n).join('x') : '')); return; } history.replaceState(null, '', '#' + S.sted + '-' + maalFor(S.sted).filter(n => n !== 999).join('x')); } catch (e) { /* uten adresse virker siden like godt */ } }
+/* Klesskap var et sted før. Gamle lenker går til møbelet i stedet. */
+const GAMLE = { klesskap: 0 };
+function tilMobel(t, m) { S.sted = 'mobel'; S.type = t; S.f.type = typeneI(t); S.demo = false; if (!sjekk(m)) S.mine = m.map(n => n === 999 ? null : n); }
 function lesAdresse() {
   const b = location.hash.match(/^#mobel-([a-z-]+?)(?:-(\d+)x(\d+)x(\d+))?$/), t = b ? TYPER.findIndex((_, i) => kortnavn(i) === b[1]) : -1;
-  if (t >= 0) { S.sted = 'mobel'; S.type = t; S.f.type = [t]; S.demo = false; const m = b.slice(2).map(n => +n || 999); if (!sjekk(m)) S.maal.mobel = m; return; }
-  const a = location.hash.match(/^#([a-z]+)(?:-(\d+)x(\d+)(?:x(\d+))?)?$/); if (!a || !NOKLER.includes(a[1])) return;
-  if (S.sted === 'mobel') S.f.type = []; S.sted = S.plass = a[1]; S.demo = false; const n = a.slice(2).filter(Boolean).map(Number), m = STEDER[S.sted].utenDybde ? [n[0], 999, n[n.length - 1]] : n; if (n.length && m.length === 3 && !sjekk(m)) S.maal[S.sted] = m;
+  if (t >= 0) return tilMobel(t, b.slice(2).map(n => +n || 999));
+  const a = location.hash.match(/^#([a-z]+)(?:-(\d+)x(\d+)(?:x(\d+))?)?$/); if (!a || !(NOKLER.includes(a[1]) || GAMLE[a[1]] >= 0)) return;
+  if (GAMLE[a[1]] >= 0) return tilMobel(GAMLE[a[1]], a[4] ? a.slice(2).map(Number) : [999, 999, 999]);
+  if (S.sted === 'mobel') S.f.type = []; S.sted = S.plass = a[1]; S.demo = false; const n = a.slice(2).filter(Boolean).map(Number), m = STEDER[S.sted].utenDybde ? [n[0], 999, n[n.length - 1]] : n; if (n.length && m.length === 3 && !sjekk(m)) S.mine = m.map(n => n === 999 ? null : n);
 }
 const sjekk = m => { const i = m.findIndex((n, j) => n !== 999 && !(n >= GRENSER[j][1] && n <= GRENSER[j][2])); return i < 0 ? '' : `${GRENSER[i][0]} må være mellom ${GRENSER[i][1]} og ${GRENSER[i][2]} cm.`; };
 const lesFelt = () => S.sted === 'mobel' ? ['b', 'd', 'h'].map(x => Math.min(998, +$('krav-' + x).value.replace(/\D/g, '')) || 999) : ['b', 'd', 'h'].map(x => x === 'd' && STEDER[S.sted].utenDybde ? 999 : Math.min(998, +$('maal-' + x).value.replace(/\D/g, '')));
-function skrivMaal(ferdig) {
+function skrivMaal(ferdig, alle) {
   const m = lesFelt(), feil = sjekk(m); $(S.sted === 'mobel' ? 'kravfeil' : 'feil').textContent = ferdig ? feil : ''; if (feil) return false;
-  if (m.join() !== maalFor(S.sted).join()) { S.maal[S.sted] = m; S.side = 0; S.vis = 9; adresse(); tegnTopp(true); tegnSvar(); } return true;
+  const foer = maalFor(S.sted), ny = m.map((n, i) => n === 999 ? (S.sted === 'mobel' ? null : S.mine[i]) : n !== foer[i] || alle ? n : S.mine[i]), endret = m.join() !== foer.join(); S.mine = ny; if (S.sted !== 'mobel') visFelt();
+  if (endret) { S.side = 0; S.vis = 9; adresse(); tegnTopp(true); tegnSvar(); } return true;
 }
 
 /* ---- Svarene ---- */
@@ -229,29 +244,43 @@ ${Pris.dom(o[7] && { ...o[7], h: 0 })}
 }
 /* ---- Ønskene ---- */
 const antallValg = f => f.tre.length + f.farge.length + f.stil.length + (S.sted === 'mobel' ? 0 : f.type.length) + f.krav.length + (f.designer ? 1 : 0) + (f.pris ? 1 : 0);
-function endre(rad, v) { stopp(); const f = S.f; if (rad === 'type' && S.sted === 'mobel') return tilType(v); if (rad === 'pris') f.pris = 0; else if (rad === 'designer') f.designer = ''; else f[rad] = f[rad].includes(v) ? f[rad].filter(x => x !== v) : f[rad].concat(v); S.side = 0; S.vis = 9; visPris(); if (S.sted === 'mobel') visSok(); tegnTopp(true); return tegnSvar(); }
+function endre(rad, v) { stopp(); const f = S.f; if (rad === 'type' && S.sted === 'mobel') return tilType(v); if (rad === 'alt') f.type = []; else if (rad === 'pris') f.pris = 0; else if (rad === 'designer') f.designer = ''; else f[rad] = f[rad].includes(v) ? f[rad].filter(x => x !== v) : f[rad].concat(v); S.side = 0; S.vis = 9; if (S.sted === 'mobel') visSok(); tegnTopp(true); return tegnSvar(); }
 /* Ny type: ønskene står, men en designer hører til typen. */
-function tilType(t) { S.type = t; S.f.type = [t]; S.f.designer = ''; S.side = 0; S.vis = 9; adresse(); visSok(); tegnTopp(true); return tegnSvar(); }
+function tilType(t) { S.type = t; S.f.type = typeneI(t); S.f.designer = ''; S.side = 0; S.vis = 9; adresse(); visSok(); tegnTopp(true); return tegnSvar(); }
 /* Uten tall (n er null) vises valget alltid. */
-const brikke = (rad, v, navn, n, sve) => { const pa = S.f[rad].includes(v); return `<button type="button" data-rad="${rad}" data-v="${v}" aria-pressed="${pa}"${!n && n !== null && !pa ? ' disabled' : ''}>${sve ? `<i style="background:${sve}"></i>` : ''}${esc(navn)}${n === null ? '' : `<small>${n || 0}</small>`}</button>`; };
+const brikke = (rad, v, navn, n, sve) => { const pa = rad === 'type' && S.sted === 'mobel' ? v === S.type : S.f[rad].includes(v); return `<button type="button" data-rad="${rad}" data-v="${v}" aria-pressed="${pa}"${!n && n !== null && !pa ? ' disabled' : ''}>${sve ? `<i style="background:${sve}"></i>` : ''}${esc(navn)}${n === null ? '' : `<small>${n || 0}</small>`}</button>`; };
 function tegnOnsker(N, k, m) {
-  const mo = k === 'mobel', stol = k === 'designstol', medDesigner = stol || (mo && S.type > 10), T = typerFor(k, m).filter(t => mo || N['type' + t] || S.f.type.includes(t)), aktiv = document.activeElement?.closest?.('#onsker button'), fokus = aktiv && `[data-rad="${aktiv.dataset.rad}"][data-v="${aktiv.dataset.v}"]`;
+  const mo = k === 'mobel', stol = k === 'designstol', medDesigner = stol || (mo && S.type > 10), T = mo ? STEDER.mobel.typer : [...new Set(STEDER[k].typer.concat(0, 10, 11))], aktiv = document.activeElement?.closest?.('#onsker button, #typevalg button'), fokus = aktiv && (aktiv.dataset.apne ? `[data-apne="${aktiv.dataset.apne}"]` : `[data-rad="${aktiv.dataset.rad}"][data-v="${aktiv.dataset.v}"]`);
   const rad = (navn, inn, vis = true) => vis ? `<div class="onske" role="group" aria-label="${navn}"><span>${navn}</span><div>${inn}</div></div>` : '';
   /* Treslag vi ikke har her, tar ikke plass. */
   const fargerad = n => VALG[n].map((v, i) => N[n + i] || S.f[n].includes(i) ? brikke(n, i, v[0], N[n + i], v[2]) : '').join('');
-  const typerad = rad('Type', T.map(t => brikke('type', t, mo ? typenavn(t) : TYPER[t], mo ? null : N['type' + t])).join(''), !stol && T.length > 1);
-  $('onsker').innerHTML = (mo ? typerad : '') + rad(mo && S.type === 10 ? 'Tre i beina' : 'Tre', fargerad('tre')) + rad('Farge', fargerad('farge')) + rad('Stil', VALG.stil.map((v, i) => brikke('stil', i, v[0], N['stil' + i])).join(''), !stol) +
-    (mo ? '' : typerad) + rad(mo ? 'Må ha' : 'Krav', VALG.krav.map(v => brikke('krav', v[1], v[0], N['krav' + v[1]])).join(''), !stol) + rad('Designer', '<select id="f-designer" aria-label="Designer"></select>', medDesigner);
+  const f = S.f, valgt = r => f[r].map(i => VALG[r][i][0]), mulig = typerFor(k, m), grunn = t => mulig.includes(t) ? '' : t === 0 ? 'Klesskap krever minst 150 cm høyde' + (m[1] < 35 ? ' og 35 cm dybde' : '') : t === 10 || t === 11 ? 'Sofa og lenestol krever ' + (m[1] < 75 ? 'minst 75 cm dybde' : 'minst 60 cm bredde') : '';
+  /* Møbeltypen har sin egen rad under stedet. Typer som ikke får plass, er grå og sier hvorfor. */
+  $('typerad').hidden = mo || stol; if (!mo && !stol) $('typevalg').innerHTML = `<button type="button" data-rad="alt" data-v="" aria-pressed="${!f.type.length}">Alt som får plass</button>${[...T].sort((a, b) => !N['type' + a] - !N['type' + b]).map(t => brikke('type', t, TYPER[t], N['type' + t] || 0).replace('>', grunn(t) ? ` title="${grunn(t)}">` : '>')).join('')}`;
+  /* Filterraden: [nøkkel, navn, det som er valgt, innhold]. Bare én boks er åpen om gangen, og det som er valgt, står på knappen også når den er lukket. Prisen står fast i index.html, så drageren ikke tegnes på nytt mens man drar. */
+  const DELER = [
+    ['tre', mo && S.type === 10 ? 'Treslag i beina' : 'Treslag', valgt('tre'), `<div class="onske typene">${fargerad('tre') || '<p class="dempet">Ingen av disse er merket med treslag.</p>'}</div>`],
+    ['farge', 'Farge', valgt('farge'), `<div class="onske typene">${fargerad('farge')}</div>`],
+    stol ? null : ['stil', 'Stil', valgt('stil'), `<div class="onske typene">${VALG.stil.map((v, i) => brikke('stil', i, v[0], N['stil' + i])).join('')}</div>`],
+    stol ? ['krav', 'Designer', f.designer ? [f.designer] : [], rad('Designer', '<select id="f-designer" aria-label="Designer"></select>')] : ['krav', medDesigner ? 'Krav og designer' : 'Krav', f.krav.map(x => VALG.krav.find(v => v[1] === x)[0]).concat(f.designer || []), `<div class="onske typene">${VALG.krav.map(v => brikke('krav', v[1], v[0], N['krav' + v[1]])).join('')}</div>` + rad('Designer', '<select id="f-designer" aria-label="Designer"></select>', medDesigner)]].filter(Boolean);
+  $('onsker').innerHTML = `${DELER.map(([n, navn, v, inn]) => { const pa = S.apen === n; return `<div class="fp"><button type="button" class="hode${v.length ? ' paa' : ''}" data-apne="${n}" aria-expanded="${pa}" aria-controls="felt-${n}"><span>${navn}<b>${esc(v.join(', '))}</b></span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.500 5l4.500 4.500L11.500 5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg></button>${v.length ? kryss(n, navn) : ''}<div class="felt" id="felt-${n}"${pa ? '' : ' hidden'}>${inn}<button type="button" class="vis" data-lukk>${visTekst()}</button></div></div>`; }).join('')}`;
   if (medDesigner) { liste('f-designer', [['', 'Alle designere']].concat(Object.keys(N).filter(x => x.startsWith('designer')).sort((a, b) => N[b] - N[a] || a.localeCompare(b)).map(d => [d.slice(8), `${d.slice(8)} (${N[d]})`])), S.f.designer); $('f-designer').onchange = e => { stopp(); S.f.designer = e.target.value; S.vis = 9; tegnSvar(); }; }
-  if (fokus) document.querySelector('#onsker ' + fokus)?.focus({ preventScroll: true });
+  if (fokus) document.querySelector(`#onsker ${fokus}, #typevalg ${fokus}`)?.focus({ preventScroll: true });
 }
 function tegnValgte() {
-  const f = S.f, L = [...['tre', 'farge', 'stil'].flatMap(r => f[r].map(i => [r, i, VALG[r][i][0]])), ...(S.sted === 'mobel' ? [] : f.type).map(t => ['type', t, TYPER[t]]), ...f.krav.map(k => ['krav', k, VALG.krav.find(v => v[1] === k)[0]]), ...(f.designer ? [['designer', '', f.designer]] : []), ...(f.pris ? [['pris', '', 'Høyst ' + kr(f.pris)]] : [])];
+  const f = S.f, L = [...['tre', 'farge', 'stil'].flatMap(r => f[r].map(i => [r, i, VALG[r][i][0]])), ...(S.sted === 'mobel' ? [] : f.type).map(t => ['type', t, TYPER[t]]), ...f.krav.map(k => ['krav', k, VALG.krav.find(v => v[1] === k)[0]]), ...(f.designer ? [['designer', '', f.designer]] : []), ...(f.pris ? [['pris', '', pristekst(f)]] : [])];
   $('valgte').innerHTML = L.map(([r, v, t]) => `<button type="button" data-rad="${r}" data-v="${v}" aria-label="Ta bort ${esc(t)}">${esc(t)}<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`).join('') + (L.length > 1 ? '<button type="button" class="lenke" id="nullstill">Ta bort alle</button>' : '');
   if ($('nullstill')) $('nullstill').onclick = nullstill;
 }
 const liste = (id, L, valgt) => { $(id).innerHTML = L.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(valgt) ? ' selected' : ''}>${esc(t)}</option>`).join(''); };
-const klikk = e => { const b = e.target.closest('[data-rad]'); if (b) endre(b.dataset.rad, /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v); };
+const kryss = (n, navn) => `<button type="button" class="tom" data-tom="${n}" aria-label="Fjern ${navn.toLowerCase()}"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>`;
+/* Krysset på et filter tømmer hele filteret. Uten navn tømmes alle i raden, men stedet, målene og møbeltypen står. */
+function tom(n) { stopp(); const f = S.f; (n ? [n] : ['pris', 'tre', 'farge', 'stil', 'krav']).forEach(x => { if (x === 'pris') f.pris = 0; else f[x] = []; if (x === 'krav') f.designer = ''; }); S.side = 0; S.vis = 9; if (S.sted === 'mobel') visSok(); tegnTopp(true); return tegnSvar(); }
+const visTekst = () => S.tall ? `Vis ${S.tall} ${S.tall === 1 ? 'treff' : S.sted === 'mobel' ? FLERE[S.type] : S.sted === 'designstol' ? 'stoler' : 'møbler'}` : 'Ingen treff';
+function apne(n) { S.apen = n; document.querySelectorAll('.hode').forEach(x => { const pa = x.dataset.apne === n; x.setAttribute('aria-expanded', pa); $('felt-' + x.dataset.apne).hidden = !pa; }); }
+/* På mobil ligger filtrene og sorteringen i en skuff nederfra. */
+function skuff(pa) { if (document.body.classList.contains('skuff') === pa) return; document.body.classList.toggle('skuff', pa); $('filterknapp').setAttribute('aria-expanded', pa); ['role', 'aria-modal'].forEach((n, i) => pa ? $('filterrad').setAttribute(n, ['dialog', 'true'][i]) : i ? $('filterrad').removeAttribute(n) : $('filterrad').setAttribute(n, 'group')); (pa ? $('lukk') : $('filterknapp')).focus({ preventScroll: true }); }
+const klikk = e => { const h = e.target.closest('[data-apne]'); if (h) { stopp(); return apne(S.apen === h.dataset.apne ? '' : h.dataset.apne); } const x = e.target.closest('[data-tom]'); if (x) { const n = x.dataset.tom; apne(document.body.classList.contains('skuff') ? S.apen : ''); document.querySelector(`[data-apne="${n || 'pris'}"]`)?.focus({ preventScroll: true }); return tom(n); } if (e.target.closest('[data-lukk]')) { const n = S.apen, mob = document.body.classList.contains('skuff'); apne(''); skuff(false); if (mob) rullTil('overskrift'); else document.querySelector(`[data-apne="${n}"]`)?.focus({ preventScroll: true }); return; } const b = e.target.closest('[data-rad]'); if (b) endre(b.dataset.rad, /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v); };
 let runde = 0;
 async function tegnSvar() {
   const k = S.sted, m = maalFor(k), f = S.f, stol = k === 'designstol', mo = k === 'mobel', ord = mo ? FLERE[S.type] : stol ? 'stoler' : 'møbler', nr = ++runde;
@@ -261,12 +290,11 @@ async function tegnSvar() {
   try { S.om ||= await fetch('data/om.json').then(r => r.json()); varer = (await Promise.all(filer.map(hent))).flat(); }
   catch (e) { if (nr === runde) { $('antall').textContent = 'Vi fikk ikke hentet møblene.'; $('kort').innerHTML = '<div class="tomt"><p>Sjekk nettet ditt og prøv en gang til.</p><button type="button" class="lenke" id="igjen">Prøv igjen</button></div>'; $('igjen').onclick = tegnSvar; } return; }
   if (nr !== runde) return;
-  const L = finn(varer, k, m, f), N = tell(varer, k, m, f), foer = tegnbare(k).join(); tegnOnsker(N, k, m);
+  const L = finn(varer, k, m, f), N = tell(varer, k, m, f), foer = tegnbare(k).join(); S.tall = L.length; tegnOnsker(N, k, m); visPris(N);
   S.treff = { k, T: new Set(TYPER.map((_, t) => t).filter(t => N['type' + t])) }; if (tegnbare(k).join() !== foer) tegnTopp(true);
   tegnValgte(); liste('f-sorter', SORT, f.sorter);
-  $('vis').textContent = L.length ? `Vis ${L.length} ${ord}` : 'Ingen treff'; $('vetikke').hidden = antallValg(f) > 0;
   const grense = m.map((n, i) => n === 999 ? '' : `${n} cm ${['bred', 'dyp', 'høy'][i]}`).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' og $1');
-  $('antall').textContent = mo ? `${L.length || 'Ingen'} ${ord}${grense ? ', høyst ' + grense : ''}${f.pris ? `${grense ? ' og' : ','} til høyst ` + kr(f.pris) : ''}.` : `${L.length ? `${L.length} ${ord} får plass på` : 'Ingen møbler får plass på'} ${m[0]} cm bredde${m[1] === 999 ? '' : `, ${m[1]} cm dybde`} og ${m[2]} cm høyde${f.pris ? ', til høyst ' + kr(f.pris) : ''}.`;
+  $('antall').textContent = mo ? `${L.length || 'Ingen'} ${ord}${grense ? ', høyst ' + grense : ''}${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.` : `${L.length ? `${L.length} ${ord} får plass på` : 'Ingen møbler får plass på'} ${m[0]} cm bredde${m[1] === 999 ? '' : `, ${m[1]} cm dybde`} og ${m[2]} cm høyde${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.`;
   $('kort').innerHTML = L.slice(0, S.vis).map((x, i) => kort(x, i, m)).join('') || tomt(varer, m);
   document.querySelectorAll('.bilde img').forEach(i => { i.onerror = () => i.parentNode.classList.add('uten'); });
   if ($('uten-valg')) $('uten-valg').onclick = nullstill;
@@ -276,7 +304,7 @@ function tomt(varer, m) {
   const valgt = antallValg(S.f) > 0;
   return `<div class="tomt"><p>${valgt ? S.sted === 'mobel' ? 'Vi har ingen som oppfyller alle kravene dine samtidig. Prøv å ta bort et av dem.' : 'Ingenting passer med alle valgene dine samtidig. Målene rører vi ikke, men du kan ta bort de andre valgene.' : 'Vi har ingen møbler som er så små. Sjekk at bredde, dybde og høyde står i riktig felt.'}</p>${valgt ? '<button type="button" class="lenke" id="uten-valg">Ta bort valgene</button>' : ''}</div>`;
 }
-function nullstill() { stopp(); S.f = { ...TOM(), sorter: S.f.sorter, type: S.sted === 'mobel' ? [S.type] : [] }; if (S.sted === 'mobel') visSok(); S.side = 0; S.vis = 9; visPris(); tegnTopp(true); tegnSvar(); }
+function nullstill() { stopp(); S.f = { ...TOM(), sorter: S.f.sorter, type: S.sted === 'mobel' ? typeneI(S.type) : [] }; if (S.sted === 'mobel') visSok(); S.side = 0; S.vis = 9; tegnTopp(true); tegnSvar(); }
 
 /* ---- Oppstart ---- */
 if (globalThis.localStorage) visFulgte();
@@ -288,14 +316,20 @@ document.querySelectorAll('#bryter button').forEach(b => { b.onclick = () => til
 $('sok-type').onchange = e => tilType(+e.target.value);
 $('sok-farge').onchange = e => { const v = e.target.value; if (v === 'flere') return; S.f.tre = v.startsWith('tre') ? [+v.slice(3)] : []; S.f.farge = v.startsWith('farge') ? [+v.slice(5)] : []; S.side = 0; S.vis = 9; visSok(); tegnTopp(true); tegnSvar(); };
 $('spill').onclick = () => { S.demo = !S.demo; tegnTopp(true); };
-$('skjema').onsubmit = e => { e.preventDefault(); stopp(); if (skrivMaal(true)) { document.activeElement.blur(); rullTil(S.sted === 'mobel' ? 'hvor' : 'onskedel'); } };
+$('skjema').onsubmit = e => { e.preventDefault(); stopp(); if (skrivMaal(true, true)) { document.activeElement.blur(); rullTil('hvor'); } };
 ['maal-b', 'maal-d', 'maal-h', 'krav-b', 'krav-d', 'krav-h'].forEach(x => { const e = $(x); e.onfocus = () => { stopp(); e.select(); }; e.oninput = () => { const r = e.value.replace(/\D/g, ''); if (r !== e.value) e.value = r; skrivMaal(false); }; e.onblur = () => skrivMaal(true); });
 $('f-sorter').onchange = e => { stopp(); S.f.sorter = e.target.value; S.vis = 9; tegnSvar(); };
-$('onsker').onclick = klikk; $('valgte').onclick = klikk; $('vis').onclick = () => { stopp(); rullTil('svar'); }; $('endre').onclick = () => rullTil(S.sted === 'mobel' ? 'hvor' : 'onskedel');
-$('pris').oninput = e => { stopp(); S.f.pris = PRISER[e.target.value]; S.side = 0; S.vis = 9; visPris(); tegnTopp(true); tegnSvar(); };
+$('filterrad').onclick = klikk; $('typevalg').onclick = klikk; $('valgte').onclick = klikk; $('endre').onclick = () => rullTil(S.sted === 'mobel' ? 'hvor' : 'topp');
+$('soyler').innerHTML = PRISER.map(() => '<button type="button" tabindex="-1"><i></i></button>').join(''); [...$('soyler').children].forEach((e, i) => { e.onclick = () => settPris(S.f.pris === PRISER[i] ? PRISER.length - 1 : i); }); $('pris').max = PRISER.length - 1; $('pris').oninput = e => settPris(+e.target.value);
+$('filterknapp').onclick = () => { stopp(); apne('tre'); skuff(true); }; $('lukk').onclick = $('slor').onclick = () => { skuff(false); apne(''); };
+if (document.addEventListener) {
+  document.addEventListener('pointerdown', e => { if (S.apen && !document.body.classList.contains('skuff') && !e.target.closest('.fp')) apne(''); });
+  document.addEventListener('keydown', e => { const n = S.apen, i = document.body.classList.contains('skuff'); if (e.key === 'Escape' && (n || i)) { apne(''); i ? skuff(false) : document.querySelector(`[data-apne="${n}"]`)?.focus({ preventScroll: true }); } });
+  const smal = matchMedia('(max-width:760px)'), flytt = () => { $(smal.matches ? 'sortplass' : 'linje').append($('sorter')); if (!smal.matches) skuff(false); }; smal.addEventListener('change', flytt); flytt();
+}
 $('flere').onclick = () => { stopp(); S.vis += 12; tegnSvar(); };
 addEventListener('hashchange', () => { lesAdresse(); tegnTopp(); visFelt(); tegnSvar(); });
 /* Visningen går videre bare mens toppen er synlig, og stopper ved første valg. */
 setInterval(() => { if (!S.demo || document.hidden || $('topp').getBoundingClientRect().bottom < 60) return; const n = tegnbare(S.sted).length; if (!S.side && n > 1) { S.side = 1; tegnTopp(true); } else tilSted(NOKLER[(NOKLER.indexOf(S.sted) + 1) % NOKLER.length], true); }, 3600);
-lesAdresse(); NOKLER.forEach(k => tegnSted(k)); visFelt(); visPris(); tegnTopp(); rull(); tegnSvar();
+lesAdresse(); NOKLER.forEach(k => tegnSted(k)); visFelt(); tegnTopp(); rull(); tegnSvar();
 fetch('data/om.json').then(r => r.json()).then(o => { const d = new Date(o.dato + 'T12:00'); $('bunn').innerHTML = `<p>Prisene ble sist lest ${d.toLocaleDateString('nb-NO', { day: 'numeric', month: 'long', year: 'numeric' })}. Sjekk alltid mål og pris hos butikken før du bestiller.</p><p>Noen lenker kan gi oss provisjon når du handler. Det koster deg ingenting, og det påvirker aldri hva vi viser eller rekkefølgen.</p>`; }).catch(() => {});
