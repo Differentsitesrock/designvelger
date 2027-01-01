@@ -39,8 +39,12 @@ const VALG = {
   krav: [['Ekte tre', 'ekte'], ['Nordisk merke', 'nordisk'], ['Kjent designer', 'kjent'], ['Kan forlenges', 'uttrekk']] };
 /* Kravene som vises for en type: på spisebord svarer «Bordplate» på om det er ekte tre, og bare der gir uttrekk mening. */
 const kravFor = (sted, t) => VALG.krav.filter(v => sted === 'mobel' && t === BORD ? v[1] !== 'ekte' : v[1] !== 'uttrekk');
-/* f.form: formen på spisebordet: '' = alle, r = rundt, o = ovalt, f = firkantet. Bord der vi ikke vet formen, står bare under «Alle». */
-const FORMER = [['', 'Alle', 'alle'], ['r', 'Rundt', 'runde'], ['o', 'Ovalt', 'ovale'], ['f', 'Firkantet', 'firkantede']];
+/* f.form: flisene under møbeltypene. Spisebord og sofa: formen. Lenestol: størrelsen, etter bredden. '' = alle, og møbler der vi ikke vet formen, står bare der. [kode, flis, flertall, adresse, entall, liten tekst] */
+const FORMER = {
+  13: [['', 'Alle'], ['r', 'Rundt', 'runde spisebord', 'rundt', 'rundt spisebord'], ['o', 'Ovalt', 'ovale spisebord', 'ovalt', 'ovalt spisebord'], ['f', 'Firkantet', 'firkantede spisebord', 'firkantet', 'firkantet spisebord']],
+  10: [['', 'Alle'], ['s', 'Rett', 'rette sofaer', 'rett', 'rett sofa'], ['h', 'Hjørne', 'hjørnesofaer', 'hjorne', 'hjørnesofa'], ['j', 'Sjeselong', 'sofaer med sjeselong', 'sjeselong', 'sofa med sjeselong']],
+  11: [['', 'Alle', '', '', '', 'alle bredder'], ['l', 'Liten', 'små lenestoler', 'liten', 'liten lenestol', 'under 70 cm'], ['v', 'Vanlig', 'vanlige lenestoler', 'vanlig', 'vanlig lenestol', '70 til 85 cm'], ['s', 'Romslig', 'romslige lenestoler', 'romslig', 'romslig lenestol', 'over 85 cm']] };
+const stolform = b => b < 70 ? 'l' : b <= 85 ? 'v' : 's';
 /* f.lik: lengden på spisebordet er en bestemt lengde, ikke en øvre grense. */
 const TOM = () => ({ lik: false, form: '', plate: [], tre: [], farge: [], stil: [], type: [], krav: [], designer: '', pris: 0, sorter: 'best' });
 /* f.pris er høyeste pris i kroner, 0 = ingen grense. PRISER er stegene: én søyle og ett sted på drageren for hvert, og den siste er alt over. */
@@ -53,7 +57,7 @@ const cm = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const storBokstav = s => s[0].toUpperCase() + s.slice(1);
 
 /* ---- Utvalget. Rene funksjoner, brukt både av siden og av guard.js. ---- */
-const lesRad = r => ({ id: r[0], t: r[1], navn: r[2], merke: r[3], land: r[4], designer: r[5], b: r[6], d: r[7], h: r[8], ekte: r[9], mat: r[10], stil: r[11] | (r[5] ? 16 : 0), tilbud: r[12], ant: r[13] || 1, maks: r[14] || 0, form: r[15] || '' });
+const lesRad = r => ({ id: r[0], t: r[1], navn: r[2], merke: r[3], land: r[4], designer: r[5], b: r[6], d: r[7], h: r[8], ekte: r[9], mat: r[10], stil: r[11] | (r[5] ? 16 : 0), tilbud: r[12], ant: r[13] || 1, maks: r[14] || 0, form: r[1] === 11 ? stolform(r[6]) : r[15] || '' });
 /* Klesskap, sofa og lenestol er med når plassen er stor nok til at de er et naturlig svar. */
 function typerFor(sted, m) {
   const T = STEDER[sted].typer; if (sted === 'klesskap' || sted === 'designstol' || sted === 'mobel') return T;
@@ -63,7 +67,8 @@ function typerFor(sted, m) {
 const filerFor = (sted, m, type) => sted === 'mobel' ? FIL[type] || ['lav'] : sted === 'designstol' ? ['dansk'] : sted === 'klesskap' ? ['klesskap'] : ['lav', 'hoy'].concat(typerFor(sted, m).includes(0) ? ['klesskap'] : [], typerFor(sted, m).includes(10) ? ['sofa', 'stol'] : []);
 /* En bestemt lengde gir også bord som er opptil to centimeter kortere eller lengre, for butikkene runder av ulikt. */
 const SLINGRING = .5; /* bare avrunding: 219,5 cm er 220 cm */
-const passer = (q, m, f) => !(f?.form && q.t === BORD && q.form !== f.form) && (f?.lik && q.t === BORD && m[0] !== 999 ? Math.abs(q.b - m[0]) <= SLINGRING : q.b <= m[0]) && q.d <= m[1] && q.h <= m[2];
+/* Når bare lengden på sofaen er oppgitt, gjelder den også siden som går ut i rommet på en hjørnesofa. */
+const passer = (q, m, f) => !(f?.form && FORMER[q.t] && q.form !== f.form) && (f?.lik && q.t === BORD && m[0] !== 999 ? Math.abs(q.b - m[0]) <= SLINGRING : (q.t === 10 && m[1] === 999 && m[2] === 999 ? Math.max(q.b, q.d) : q.b) <= m[0]) && q.d <= m[1] && q.h <= m[2];
 /* Fargene det er spurt om, som tall. Tre og farge er samme spørsmål: «eik eller beige». */
 const kodeneI = f => f.tre.flatMap(i => VALG.tre[i][1]).concat(f.farge.flatMap(i => VALG.farge[i][1]));
 /* Billigste tilbud i en av fargene og innenfor prisen. */
@@ -118,12 +123,15 @@ function tell(varer, sted, m, f) {
 /* ---- Tilstand ---- */
 const $ = id => document.getElementById(id);
 const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { sted: 'vegg', plass: 'vegg', type: 1, mine: [null, null, null], bord: [null, null, null], side: 0, apen: '', demo: !rolig, vis: 9, om: null, treff: null, filer: {}, f: TOM() };
+const S = { sted: 'vegg', plass: 'vegg', type: 1, mine: [null, null, null], egne: { 10: [null, null, null], 11: [null, null, null], 12: [null, null, null], 13: [null, null, null] }, side: 0, apen: '', demo: !rolig, vis: 9, om: null, treff: null, filer: {}, f: TOM() };
 /* S.mine er målene brukeren selv har skrevet. De gjelder overalt, også når stedet byttes. Et felt som ikke er skrevet, viser stedets eksempel. */
 /* Spisebord har sine egne mål (lengde og bredde), så dybden på en skjenk ikke blir med over til bordet. */
-const enBord = k => FORMER.find(x => x[0] === k)[1].toLowerCase() + ' spisebord';
-const rundt = () => S.f.form === 'r';
-const erBord = k => k === 'mobel' && S.type === BORD, mineFor = k => erBord(k) ? S.bord : S.mine;
+/* Flisen som er valgt, eller undefined når det er «Alle». */
+const formen = () => S.sted === 'mobel' && S.f.form ? FORMER[S.type]?.find(x => x[0] === S.f.form) : undefined;
+const rundt = () => S.type === BORD && S.f.form === 'r';
+/* Spisebord og sofa har knapper for lengden. Stoler har ingen mål: lenestolen velges etter størrelse, og spisestoler er nesten like store. */
+const SOFA = 10, harLengde = k => k === 'mobel' && (S.type === BORD || S.type === SOFA);
+const erBord = k => k === 'mobel' && S.type === BORD, mineFor = k => k === 'mobel' && S.egne[S.type] || S.mine;
 const maalFor = k => STEDER[k].maal.map((e, i) => i === 1 && STEDER[k].utenDybde ? 999 : mineFor(k)[i] ?? e);
 const hent = n => S.filer[n] || (S.filer[n] = fetch('data/' + n + '.json').then(r => { if (!r.ok) throw Error(n); return r.json(); }).then(L => (S.filer[n].klar = L.map(r => ({ ...lesRad(r), fil: n })))).catch(e => { delete S.filer[n]; throw e; }));
 
@@ -152,8 +160,8 @@ function tegnSted(k, bytte) {
 }
 /* Møbelet man leter etter, kommer opp bak boksen. Det løfter seg bare når typen er ny, ikke når man velger farge eller pris. */
 function tegnTitt() {
-  const e = $('titt'), t = S.type, fo = t === BORD ? S.f.form : '', id = t + fo, ny = e.dataset.t !== id; if (S.sted !== 'mobel') { e.dataset.t = ''; e.classList.remove('opp'); return; }
-  const m = maalFor('mobel'), [b, h] = fo === 'r' ? [m[0] === 999 ? 120 : Math.max(60, Math.min(200, m[0])), 75] : maalTegning(t, m) || TEGNING[t]; e.style.cssText = `--b:${b};--ho:${h}`;
+  const e = $('titt'), t = S.type, fo = S.f.form, id = t + fo, ny = e.dataset.t !== id; if (S.sted !== 'mobel') { e.dataset.t = ''; e.classList.remove('opp'); return; }
+  const m = maalFor('mobel'), [b, h] = t === 11 ? [{ l: 64, s: 100 }[fo] || 80, 80] : fo === 'r' ? [m[0] === 999 ? 120 : Math.max(60, Math.min(200, m[0])), 75] : maalTegning(t, m) || TEGNING[t]; e.style.cssText = `--b:${b};--ho:${h}`;
   if (ny) { e.classList.remove('opp'); void e.offsetWidth; e.classList.add('opp'); e.dataset.t = id; } else e.classList.remove('opp');
   e.innerHTML = tegning(t, b, h, farge(t), fo);
 }
@@ -171,10 +179,10 @@ function tegnTopp(bytte) {
 function visVei() {
   const mo = S.sted === 'mobel'; document.querySelectorAll('#bryter button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.vei === 'mobel') === mo));
   $('tittel').innerHTML = mo ? 'Finn møbelet du<br>har sett for deg' : 'Finn møbelet som passer<br>plassen du har ledig'; $('skjema').hidden = mo; $('topp').classList.toggle('uten', mo);
-  $('hvor').textContent = mo ? 'Hva leter du etter?' : 'Hvor skal det stå?'; $('typer').hidden = !mo; ['spill', 'steder'].forEach(i => { $(i).hidden = mo; }); $('plassrad').hidden = !mo || S.type === BORD; $('bordrad').hidden = !mo || S.type !== BORD; $('formrad').hidden = !erBord(S.sted); $('maalspor').textContent = S.type === BORD ? rundt() ? 'Hvor stort tverrmål?' : 'Hvor langt skal det være?' : 'Hvor stort kan det være?'; $('onskedel').classList.toggle('alene', mo); $('onskedel').hidden = !mo;
+  $('hvor').textContent = mo ? 'Hva leter du etter?' : 'Hvor skal det stå?'; $('typer').hidden = !mo; ['spill', 'steder'].forEach(i => { $(i).hidden = mo; }); $('plassrad').hidden = !mo || !!S.egne[S.type]; $('bordrad').hidden = !harLengde(S.sted); $('formrad').hidden = !mo || !FORMER[S.type]; $('formspor').textContent = S.type === 11 ? 'Hvor stor skal den være?' : 'Hvilken form?'; $('maalspor').hidden = mo && S.type > 10 && S.type < 13; $('maalspor').textContent = S.type === SOFA ? 'Hvor lang kan den være?' : S.type === BORD ? rundt() ? 'Hvor stort tverrmål?' : 'Hvor langt skal det være?' : 'Hvor stort kan det være?'; $('onskedel').classList.toggle('alene', mo); $('onskedel').hidden = !mo || S.type === 12; $('endre').textContent = mo && (S.type === 11 || S.type === 12) ? 'Endre valgene' : 'Endre målene';
 }
 function visFelt() {
-  visVei(); if (S.sted === 'mobel') { visTyper(); visFormer(); visLik(); maalFor('mobel').forEach((n, i) => { const e = $(feltId(i)); if (!e) return; if (e !== document.activeElement) e.value = n === 999 ? '' : n; }); return; }
+  visVei(); if (S.sted === 'mobel') { visTyper(); visFormer(); if (harLengde('mobel')) visLik(); maalFor('mobel').forEach((n, i) => { const e = feltId(i) && $(feltId(i)); if (!e) return; if (e !== document.activeElement) e.value = n === 999 ? '' : n; }); return; }
   $('maal-d').closest('label').hidden = !!STEDER[S.sted].utenDybde; maalFor(S.sted).forEach((n, i) => { const e = $('maal-' + 'bdh'[i]); if (e !== document.activeElement) e.value = n; });  }
 /* Møbeltypene som fliser med ikon: alle synlige på én gang. Strektegningene er våre egne, på et felt på 48 x 40 med gulvet på 37. */
 const TYPEIKON = {
@@ -187,17 +195,21 @@ const TYPEIKON = {
   12: 'M16 5h16v6H16zM17.500 11v12M30.500 11v12M24 11v12M14.500 23h19v3.500h-19zM17 26.500L15.500 37M31 26.500l1.500 10.500', 13: 'M4 14h40v4H4zM8 18v4.500h32V18M7.500 18L6 37h3l2-14.500M40.500 18L42 37h-3l-2-14.500' };
 $('typer').innerHTML = STEDER.mobel.typer.map(t => `<button type="button" data-t="${t}"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="${TYPEIKON[t]}"/></svg>${typenavn(t)}</button>`).join('');
 function visTyper() { document.querySelectorAll('#typer button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.t === S.type)); }
-/* Formen på spisebordet, sett ovenfra. */
-const FORMIKON = { '': '<rect x="4" y="6" width="17" height="12" rx="1.5"/><circle cx="33" cy="12" r="7"/><ellipse cx="22" cy="28" rx="13" ry="6"/>', r: '<circle cx="24" cy="19" r="14"/>', o: '<ellipse cx="24" cy="19" rx="20" ry="12"/>', f: '<rect x="4" y="8" width="40" height="22" rx="2"/>' };
-$('former').innerHTML = FORMER.map(([k, n]) => `<button type="button" data-f="${k}"><svg viewBox="0 0 48 38" aria-hidden="true">${FORMIKON[k]}</svg>${n}</button>`).join('');
+/* Formen på spisebordet og sofaen, sett ovenfra. Lenestolen er den samme tegningen i tre størrelser. */
+const stolikon = (x, sx, sy) => `<path vector-effect="non-scaling-stroke" transform="translate(${x} 36) scale(${sx} ${sy}) translate(-24 -37)" d="${TYPEIKON[11]}"/>`;
+const FORMIKON = { 13: { '': '<rect x="4" y="6" width="17" height="12" rx="1.5"/><circle cx="33" cy="12" r="7"/><ellipse cx="22" cy="28" rx="13" ry="6"/>', r: '<circle cx="24" cy="19" r="14"/>', o: '<ellipse cx="24" cy="19" rx="20" ry="12"/>', f: '<rect x="4" y="8" width="40" height="22" rx="2"/>' },
+  10: { '': '<path d="M3 4h24v10H3zM3 7.500h24M6.500 7.500V14M23.500 7.500V14M20 20h25v8H29v8h-9zM24 23.500h21M24 23.500V36"/>', s: '<path d="M4 11h40v17H4zM4 16.500h40M9.500 16.500V28M38.500 16.500V28M24 16.500V28"/>', h: '<path d="M6 3h36v14H20v18H6zM11 8h31M11 8v27M6 30.500h14M37.500 8v9"/>', j: '<path d="M4 7h40v14H19v11H4zM4 12h40M39.500 12v9M19 12v9M29 12v9"/>' },
+  11: { '': stolikon(15, .72, .78) + stolikon(36, .8, .95), l: stolikon(24, .8, .88), v: stolikon(24, 1.05, .95), s: stolikon(24, 1.4, .97) } };
 function visFormer() {
-  document.querySelectorAll('#former button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.f.form));
-  $('annet').textContent = rundt() ? 'Annet mål' : 'Annen lengde'; $('bord-b').closest('label').hidden = rundt(); $('lengder').setAttribute('aria-label', rundt() ? 'Tverrmål' : 'Lengde');
+  const e = $('former'), F = FORMER[S.type]; if (!F) return;
+  if (e.dataset.t !== String(S.type)) { e.dataset.t = S.type; e.style.setProperty('--n', F.length); e.innerHTML = F.map(x => `<button type="button" data-f="${x[0]}"><svg viewBox="0 0 48 38" aria-hidden="true">${FORMIKON[S.type][x[0]]}</svg>${x[1]}${x[5] ? `<small>${x[5]}</small>` : ''}</button>`).join(''); }
+  e.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.f.form));
+  $('annet').textContent = rundt() || S.type === SOFA ? 'Annet mål' : 'Annen lengde'; $('bord-b').closest('label').hidden = rundt() || S.type === SOFA; $('lengder').setAttribute('aria-label', rundt() ? 'Tverrmål' : 'Lengde');
 }
 /* Ny form: lengden står når vi har bord i den, ellers går den tilbake til «Alle». Et rundt bord har ingen egen bredde. */
 function tilForm(k) {
-  stopp(); S.f.form = k; const L = S.filer.bord?.klar; if (rundt()) S.bord = [S.bord[0], null, null];
-  if (S.bord[0] !== null && !(L && finn(L, 'mobel', maalFor('mobel'), { ...TOM(), lik: true, form: k, type: [BORD] }).length)) S.bord = [null, S.bord[1], null];
+  stopp(); S.f.form = k; const L = S.filer[FIL[S.type][0]]?.klar, E = S.egne[S.type]; if (rundt()) E[1] = null;
+  if (E[0] !== null && !(L && finn(L, 'mobel', maalFor('mobel'), { ...TOM(), lik: S.f.lik, form: k, type: [S.type] }).length)) E[0] = null;
   $('bordfeil').textContent = ''; S.side = 0; S.vis = 9; adresse(); visFelt(); tegnTopp(true); return tegnSvar();
 }
 /* På smale skjermer følger raden med steder etter, så stedet som vises alltid er synlig. */
@@ -211,18 +223,18 @@ function visPris(N) {
 const rullTil = id => $(id).scrollIntoView({ behavior: rolig ? 'auto' : 'smooth' });
 function stopp() { if (S.demo) { S.demo = false; tegnTopp(true); } }
 function tilSted(k, demo) {
-  const fra = S.sted; S.sted = k; if (k !== 'mobel') S.plass = k; S.side = 0; S.vis = 9; /* Valgt type følger med mellom stedene når den kan stå der. */ if (k === 'mobel') { if (fra !== 'mobel' && S.f.type.length) S.type = S.f.type[0]; S.f.type = typeneI(S.type); } else S.f.type = fra === 'mobel' ? [] : S.f.type.filter(t => typerFor(k, maalFor(k)).includes(t)); S.f.designer = ''; if (k === 'designstol') { S.f.type = []; S.f.stil = []; S.f.krav = []; } rydd(); if (!demo) { S.demo = false; adresse(); }
+  const fra = S.sted; S.sted = k; if (k !== 'mobel') S.plass = k; S.side = 0; S.vis = 9; /* Valgt type følger med mellom stedene når den kan stå der. */ if (k === 'mobel') { if (fra !== 'mobel' && S.f.type.length) S.type = S.f.type[0]; S.f.type = typeneI(S.type); } else S.f.type = fra === 'mobel' ? [] : S.f.type.filter(t => typerFor(k, maalFor(k)).includes(t)); S.f.designer = ''; S.f.form = ''; if (k === 'designstol') { S.f.type = []; S.f.stil = []; S.f.krav = []; } rydd(); if (!demo) { S.demo = false; adresse(); }
   $('feil').textContent = ''; tegnTopp(); visFelt(); rull(); tegnSvar();
 }
 /* Adressen kan deles: #nisje-104x45x205, #vegg-220x100 uten dybde, og #mobel-skjenk eller #mobel-skjenk-160x0x90, der 0 betyr fritt. */
 const kortnavn = t => TYPER[t].toLowerCase();
-function adresse() { try { if (S.sted === 'mobel') { const m = maalFor('mobel'); history.replaceState(null, '', '#mobel-' + kortnavn(S.type) + (S.type === BORD && S.f.form ? '-' + FORMER.find(x => x[0] === S.f.form)[1].toLowerCase() : '') + (m.some(n => n !== 999) ? '-' + m.map(n => n === 999 ? 0 : n).join('x') : '')); return; } history.replaceState(null, '', '#' + S.sted + '-' + maalFor(S.sted).filter(n => n !== 999).join('x')); } catch (e) { /* uten adresse virker siden like godt */ } }
+function adresse() { try { if (S.sted === 'mobel') { const m = maalFor('mobel'); history.replaceState(null, '', '#mobel-' + kortnavn(S.type) + (formen() ? '-' + formen()[3] : '') + (m.some(n => n !== 999) ? '-' + m.map(n => n === 999 ? 0 : n).join('x') : '')); return; } history.replaceState(null, '', '#' + S.sted + '-' + maalFor(S.sted).filter(n => n !== 999).join('x')); } catch (e) { /* uten adresse virker siden like godt */ } }
 /* Klesskap var et sted før. Gamle lenker går til møbelet i stedet. */
 const GAMLE = { klesskap: 0 };
-function tilMobel(t, m) { if (t === BORD) { S.sted = 'mobel'; S.type = t; S.f.type = typeneI(t); S.demo = false; rydd(); if (!sjekkBord(m)) S.bord = [m[0], m[1], 999].map(n => n === 999 ? null : n); return; } S.sted = 'mobel'; S.type = t; S.f.type = typeneI(t); S.demo = false; rydd(); if (!sjekk(m)) S.mine = m.map(n => n === 999 ? null : n); }
+function tilMobel(t, m) { if (S.egne[t]) { S.sted = 'mobel'; S.type = t; S.f.type = typeneI(t); S.demo = false; rydd(); if (harLengde('mobel') && !sjekkBord(m)) S.egne[t] = [m[0], t === BORD && !rundt() ? m[1] : 999, 999].map(n => n === 999 ? null : n); return; } S.sted = 'mobel'; S.type = t; S.f.type = typeneI(t); S.demo = false; rydd(); if (!sjekk(m)) S.mine = m.map(n => n === 999 ? null : n); }
 function lesAdresse() {
-  const fo = location.hash.match(/^#mobel-spisebord-(rundt|ovalt|firkantet)\b/), b = location.hash.replace(fo ? '-' + fo[1] : '', '').match(/^#mobel-([a-z-]+?)(?:-(\d+)x(\d+)x(\d+))?$/), t = b ? TYPER.findIndex((_, i) => kortnavn(i) === b[1]) : -1;
-  if (t === BORD) S.f.form = fo ? FORMER.find(x => x[1].toLowerCase() === fo[1])[0] : '';
+  const fo = location.hash.match(/^#mobel-(?:spisebord|sofa|lenestol)-([a-z]+)\b/), b = location.hash.replace(fo ? '-' + fo[1] : '', '').match(/^#mobel-([a-z-]+?)(?:-(\d+)x(\d+)x(\d+))?$/), t = b ? TYPER.findIndex((_, i) => kortnavn(i) === b[1]) : -1;
+  if (t >= 0) S.f.form = fo && FORMER[t]?.find(x => x[3] === fo[1])?.[0] || '';
   if (t >= 0) return tilMobel(t, b.slice(2, 5).map(n => +n || 999));
   const a = location.hash.match(/^#([a-z]+)(?:-(\d+)x(\d+)(?:x(\d+))?)?$/); if (!a || !(NOKLER.includes(a[1]) || GAMLE[a[1]] >= 0)) return;
   if (GAMLE[a[1]] >= 0) return tilMobel(GAMLE[a[1]], a[4] ? a.slice(2).map(Number) : [999, 999, 999]);
@@ -230,12 +242,12 @@ function lesAdresse() {
 }
 const sjekk = m => { const i = m.findIndex((n, j) => n !== 999 && !(n >= GRENSER[j][1] && n <= GRENSER[j][2])); return i < 0 ? '' : `${GRENSER[i][0]} må være mellom ${GRENSER[i][1]} og ${GRENSER[i][2]} cm.`; };
 /* Feltene for spisebord: lengde og bredde. Høyden er 72 til 76 cm på nesten alle, og spørres det ikke om. */
-const feltId = i => S.type === BORD ? ['bord-l', 'bord-b'][i] : 'krav-' + 'bdh'[i];
+const feltId = i => S.egne[S.type] ? harLengde('mobel') ? ['bord-l', S.type === BORD ? 'bord-b' : ''][i] : '' : 'krav-' + 'bdh'[i];
 const lesFelt = () => S.sted === 'mobel' ? [0, 1, 2].map(i => feltId(i) ? Math.min(998, +$(feltId(i)).value.replace(/\D/g, '')) || 999 : 999) : ['b', 'd', 'h'].map(x => x === 'd' && STEDER[S.sted].utenDybde ? 999 : Math.min(998, +$('maal-' + x).value.replace(/\D/g, '')));
-const sjekkBord = m => m[0] !== 999 && !(m[0] >= 60 && m[0] <= 450) ? `${rundt() ? 'Tverrmålet' : 'Lengden'} må være mellom 60 og 450 cm.` : m[1] !== 999 && !(m[1] >= 50 && m[1] <= 200) ? 'Bredden må være mellom 50 og 200 cm.' : '';
+const sjekkBord = m => S.type === SOFA ? m[0] !== 999 && !(m[0] >= 100 && m[0] <= 450) ? 'Lengden må være mellom 100 og 450 cm.' : '' : m[0] !== 999 && !(m[0] >= 60 && m[0] <= 450) ? `${rundt() ? 'Tverrmålet' : 'Lengden'} må være mellom 60 og 450 cm.` : m[1] !== 999 && !(m[1] >= 50 && m[1] <= 200) ? 'Bredden må være mellom 50 og 200 cm.' : '';
 function skrivMaal(ferdig, alle) {
-  const m = lesFelt(), feil = erBord(S.sted) ? sjekkBord(m) : sjekk(m); $(erBord(S.sted) ? 'bordfeil' : S.sted === 'mobel' ? 'kravfeil' : 'feil').textContent = ferdig ? feil : ''; if (feil) return false;
-  const foer = maalFor(S.sted), ny = m.map((n, i) => n === 999 ? (S.sted === 'mobel' ? null : S.mine[i]) : n !== foer[i] || alle || erBord(S.sted) ? n : S.mine[i]), endret = m.join() !== foer.join(); if (erBord(S.sted)) S.bord = ny; else S.mine = ny; if (S.sted !== 'mobel') visFelt();
+  const m = lesFelt(), egne = harLengde(S.sted), feil = egne ? sjekkBord(m) : sjekk(m); $(egne ? 'bordfeil' : S.sted === 'mobel' ? 'kravfeil' : 'feil').textContent = ferdig ? feil : ''; if (feil) return false;
+  const foer = maalFor(S.sted), ny = m.map((n, i) => n === 999 ? (S.sted === 'mobel' ? null : S.mine[i]) : n !== foer[i] || alle || egne ? n : S.mine[i]), endret = m.join() !== foer.join(); if (egne) S.egne[S.type] = ny; else S.mine = ny; if (S.sted !== 'mobel') visFelt();
   if (endret) { S.side = 0; S.vis = 9; adresse(); tegnTopp(true); tegnSvar(); } return true;
 }
 
@@ -297,7 +309,7 @@ function endre(rad, v) { stopp(); const f = S.f; if (rad === 'type' && S.sted ==
 /* Valg som ikke vises for typen, skal heller ikke virke i det skjulte. */
 function rydd() { const f = S.f; f.lik = erBord(S.sted); if (!f.lik) f.plate = []; const K = kravFor(S.sted, S.type).map(v => v[1]); f.krav = f.krav.filter(x => K.includes(x)); }
 /* Ny type: ønskene står, men en designer hører til typen. */
-function tilType(t) { S.type = t; S.f.type = typeneI(t); S.f.designer = ''; rydd(); S.side = 0; S.vis = 9; adresse(); visFelt(); tegnTopp(true); return tegnSvar(); }
+function tilType(t) { S.type = t; S.f.type = typeneI(t); S.f.designer = ''; S.f.form = ''; rydd(); S.side = 0; S.vis = 9; adresse(); visFelt(); tegnTopp(true); return tegnSvar(); }
 /* Uten tall (n er null) vises valget alltid. */
 const brikke = (rad, v, navn, n, sve) => { const pa = rad === 'type' && S.sted === 'mobel' ? v === S.type : S.f[rad].includes(v); return `<button type="button" data-rad="${rad}" data-v="${v}" aria-pressed="${pa}"${!n && n !== null && !pa ? ' disabled' : ''}>${sve ? `<i style="background:${sve}"></i>` : ''}${esc(navn)}${n === null ? '' : `<small>${n || 0}</small>`}</button>`; };
 function tegnOnsker(N, k, m) {
@@ -335,25 +347,25 @@ function skuff(pa) { if (document.body.classList.contains('skuff') === pa) retur
 const klikk = e => { const h = e.target.closest('[data-apne]'); if (h) { stopp(); return apne(S.apen === h.dataset.apne ? '' : h.dataset.apne); } const x = e.target.closest('[data-tom]'); if (x) { const n = x.dataset.tom; apne(document.body.classList.contains('skuff') ? S.apen : ''); document.querySelector(`[data-apne="${n || 'pris'}"]`)?.focus({ preventScroll: true }); return tom(n); } if (e.target.closest('[data-lukk]')) { const n = S.apen, mob = document.body.classList.contains('skuff'); apne(''); skuff(false); if (mob) rullTil('overskrift'); else document.querySelector(`[data-apne="${n}"]`)?.focus({ preventScroll: true }); return; } const b = e.target.closest('[data-rad]'); if (b) endre(b.dataset.rad, /^\d+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v); };
 let runde = 0;
 async function tegnSvar() {
-  const k = S.sted, m = maalFor(k), f = S.f, stol = k === 'designstol', mo = k === 'mobel', ord = mo ? (erBord(k) && f.form ? FORMER.find(x => x[0] === f.form)[2] + ' ' : '') + FLERE[S.type] : stol ? 'stoler' : 'møbler', nr = ++runde;
+  const k = S.sted, m = maalFor(k), f = S.f, stol = k === 'designstol', mo = k === 'mobel', ord = mo ? formen()?.[2] || FLERE[S.type] : stol ? 'stoler' : 'møbler', nr = ++runde;
   $('overskrift').textContent = mo ? storBokstav(ord) + (m.some(n => n !== 999) ? erBord(k) ? rundt() ? ' i størrelsen du vil ha' : ' i lengden du vil ha' : ' du har plass til' : antallValg(f) ? ' med det du ba om' : ' å velge mellom') : stol ? 'Danske designstoler du har plass til' : k === 'klesskap' ? 'Klesskap du har plass til' : 'Dette har du plass til ' + STEDER[k].her;
   const filer = filerFor(k, m, S.type); let varer = [];
   if (!filer.every(n => S.filer[n]?.klar)) $('antall').textContent = 'Henter møblene …';
   try { S.om ||= await fetch('data/om.json').then(r => r.json()); varer = (await Promise.all(filer.map(hent))).flat(); }
   catch (e) { if (nr === runde) { $('antall').textContent = 'Vi fikk ikke hentet møblene.'; $('kort').innerHTML = '<div class="tomt"><p>Sjekk nettet ditt og prøv en gang til.</p><button type="button" class="lenke" id="igjen">Prøv igjen</button></div>'; $('igjen').onclick = tegnSvar; } return; }
   if (nr !== runde) return;
-  const L = finn(varer, k, m, f), N = tell(varer, k, m, f), foer = tegnbare(k).join(); S.tall = L.length; tegnOnsker(N, k, m); if (erBord(k)) { const fo = document.activeElement?.dataset?.l; visLik(varer, m, f); if (fo) document.querySelector(`#lengder [data-l="${fo}"]`)?.focus({ preventScroll: true }); } visPris(N);
+  const L = finn(varer, k, m, f), N = tell(varer, k, m, f), foer = tegnbare(k).join(); S.tall = L.length; tegnOnsker(N, k, m); if (harLengde(k)) { const fo = document.activeElement?.dataset?.l; visLik(varer, m, f); if (fo) document.querySelector(`#lengder [data-l="${fo}"]`)?.focus({ preventScroll: true }); } visPris(N);
   S.treff = { k, T: new Set(TYPER.map((_, t) => t).filter(t => N['type' + t])) }; if (tegnbare(k).join() !== foer) tegnTopp(true);
-  tegnValgte(); liste('f-sorter', erBord(k) ? SORT.map(x => x[0] === 'bredde' ? ['bredde', 'Lengst'] : x) : SORT, f.sorter);
-  const grense = erBord(k) ? [m[0] === 999 ? '' : rundt() ? `${m[0]} cm i tverrmål` : f.lik ? `${m[0]} cm ${L.length === 1 ? 'langt' : 'lange'}` : `høyst ${m[0]} cm lange`, m[1] === 999 ? '' : `høyst ${m[1]} cm ${L.length === 1 ? 'bredt' : 'brede'}`].filter(Boolean).join(' og ') : m.map((n, i) => n === 999 ? '' : `${n} cm ${['bred', 'dyp', 'høy'][i]}`).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' og $1');
-  $('antall').textContent = mo ? `${L.length || 'Ingen'} ${erBord(k) && L.length === 1 && f.form ? enBord(f.form) : ord}${grense ? (erBord(k) ? ', ' : ', høyst ') + grense : ''}${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.` : `${L.length ? `${L.length} ${ord} får plass på` : 'Ingen møbler får plass på'} ${m[0]} cm bredde${m[1] === 999 ? '' : `, ${m[1]} cm dybde`} og ${m[2]} cm høyde${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.`;
+  tegnValgte(); liste('f-sorter', harLengde(k) ? SORT.map(x => x[0] === 'bredde' ? ['bredde', 'Lengst'] : x) : SORT, f.sorter);
+  const grense = erBord(k) ? [m[0] === 999 ? '' : rundt() ? `${m[0]} cm i tverrmål` : f.lik ? `${m[0]} cm ${L.length === 1 ? 'langt' : 'lange'}` : `høyst ${m[0]} cm lange`, m[1] === 999 ? '' : `høyst ${m[1]} cm ${L.length === 1 ? 'bredt' : 'brede'}`].filter(Boolean).join(' og ') : S.type === SOFA && mo ? m[0] === 999 ? '' : `${m[0]} cm ${L.length === 1 ? 'lang' : 'lange'}` : m.map((n, i) => n === 999 ? '' : `${n} cm ${['bred', 'dyp', 'høy'][i]}`).filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' og $1');
+  $('antall').textContent = mo ? `${L.length || 'Ingen'} ${L.length === 1 && formen()?.[4] || ord}${grense ? (erBord(k) ? ', ' : ', høyst ') + grense : ''}${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.` : `${L.length ? `${L.length} ${ord} får plass på` : 'Ingen møbler får plass på'} ${m[0]} cm bredde${m[1] === 999 ? '' : `, ${m[1]} cm dybde`} og ${m[2]} cm høyde${f.pris ? `, ${pristekst(f).replace(/^[HF]/, c => c.toLowerCase())}` : ''}.`;
   $('kort').innerHTML = L.slice(0, S.vis).map((x, i) => kort(x, i, m)).join('') || tomt(varer, m);
   document.querySelectorAll('.bilde img').forEach(i => { i.onerror = () => i.parentNode.classList.add('uten'); });
   if ($('uten-valg')) $('uten-valg').onclick = nullstill;
   $('flere').hidden = L.length <= S.vis;
 }
 function tomt(varer, m) {
-  const valgt = antallValg(S.f) > 0; if (erBord(S.sted) && !valgt) return `<div class="tomt"><p>Vi har ingen ${S.f.form ? FORMER.find(x => x[0] === S.f.form)[2] + ' ' : ''}spisebord med akkurat de målene. Prøv en av størrelsene som har et tall ved siden av seg.</p></div>`;
+  const valgt = antallValg(S.f) > 0; if (harLengde(S.sted) && !valgt) return `<div class="tomt"><p>Vi har ingen ${formen()?.[2] || FLERE[S.type]} ${S.type === SOFA ? 'som er så korte' : 'med akkurat de målene'}. Prøv en av størrelsene som har et tall ved siden av seg.</p></div>`;
   return `<div class="tomt"><p>${valgt ? S.sted === 'mobel' ? 'Vi har ingen som oppfyller alle kravene dine samtidig. Prøv å ta bort et av dem.' : 'Ingenting passer med alle valgene dine samtidig. Målene rører vi ikke, men du kan ta bort de andre valgene.' : 'Vi har ingen møbler som er så små. Sjekk at bredde, dybde og høyde står i riktig felt.'}</p>${valgt ? '<button type="button" class="lenke" id="uten-valg">Ta bort valgene</button>' : ''}</div>`;
 }
 function nullstill() { stopp(); S.f = { ...TOM(), sorter: S.f.sorter, lik: S.f.lik, form: S.f.form, type: S.sted === 'mobel' ? typeneI(S.type) : [] }; if (S.sted === 'mobel') visTyper(); S.side = 0; S.vis = 9; tegnTopp(true); tegnSvar(); }
@@ -366,12 +378,12 @@ NOKLER.concat('mobel').forEach(k => { const d = document.createElement('div'); d
 document.querySelectorAll('#steder button').forEach(b => { b.onclick = () => tilSted(b.dataset.k); });
 document.querySelectorAll('#bryter button').forEach(b => { b.onclick = () => tilSted(b.dataset.vei === 'mobel' ? 'mobel' : S.plass); });
 /* Lengden man vil ha: «Alle» er valgt fra start, de vanlige lengdene er knapper med antall, og feltet er for alt annet. Guidene bruker maal som høyeste lengde (lik = false). Plass til: 60 cm per person, vanlig tommelfingerregel. */
-const LENGDER = [999, ...[...Array(19).keys()].map(i => 80 + i * 10)], TALLORD = { 2: 'to', 4: 'fire', 6: 'seks', 8: 'åtte', 10: 'ti', 12: 'tolv' };
-const settLengde = n => { stopp(); S.bord = [n === 999 ? null : n, S.bord[1], null]; $('bord-l').value = n === 999 ? '' : n; $('bordfeil').textContent = ''; S.side = 0; S.vis = 9; adresse(); tegnTopp(true); tegnSvar(); };
+const LENGDER = [999, ...[...Array(19).keys()].map(i => 80 + i * 10)], SOFALENGDER = [999, 160, 180, 200, 220, 240, 260, 280, 300], TALLORD = { 2: 'to', 4: 'fire', 6: 'seks', 8: 'åtte', 10: 'ti', 12: 'tolv' };
+const settLengde = n => { stopp(); S.egne[S.type][0] = n === 999 ? null : n; $('bord-l').value = n === 999 ? '' : n; $('bordfeil').textContent = ''; S.side = 0; S.vis = 9; adresse(); tegnTopp(true); tegnSvar(); };
 function visLik(varer, m, f) {
   const l = maalFor('mobel')[0], n = 2 * Math.floor(l / 60);
-  $('bordhjelp').textContent = rundt() ? 'Tverrmålet er målt uten ileggsplater.' : l === 999 ? 'Lengden er målt uten uttrekk. På runde bord er det tverrmålet.' : `Viser bare bord som er ${l} cm.` + (l >= 120 && TALLORD[n] ? ` Et avlangt bord på ${l} cm har plass til ${TALLORD[n]} på langsidene.` : '');
-  const rad = $('lengder'), sto = rad.scrollLeft; if (varer) rad.innerHTML = LENGDER.filter(x => x === 999 || f.form !== 'r' || x <= 160).map(x => { const t = finn(varer, 'mobel', [x, m[1], m[2]], f).length, pa = x === l; return `<button type="button" data-l="${x}" aria-pressed="${pa}"${t || pa ? '' : ' disabled'}>${x === 999 ? 'Alle' : x + ' cm'}<small>${t}</small></button>`; }).join('');
+  $('bordhjelp').textContent = S.type === SOFA ? l === 999 ? 'Velg den største lengden du har plass til.' : `Viser sofaer der den lengste siden er høyst ${l} cm.` : rundt() ? 'Tverrmålet er målt uten ileggsplater.' : l === 999 ? 'Lengden er målt uten uttrekk. På runde bord er det tverrmålet.' : `Viser bare bord som er ${l} cm.` + (l >= 120 && TALLORD[n] ? ` Et avlangt bord på ${l} cm har plass til ${TALLORD[n]} på langsidene.` : '');
+  const rad = $('lengder'), sto = rad.scrollLeft; if (varer) rad.innerHTML = (S.type === SOFA ? SOFALENGDER : LENGDER).filter(x => x === 999 || !rundt() || x <= 160).map(x => { const t = finn(varer, 'mobel', [x, m[1], m[2]], f).length, pa = x === l; return `<button type="button" data-l="${x}" aria-pressed="${pa}"${t || pa ? '' : ' disabled'}>${x === 999 ? 'Alle' : x + ' cm'}<small>${t}</small></button>`; }).join('');
   rad.scrollLeft = sto; const p = rad.querySelector('[aria-pressed=true]'); if (p && (p.offsetLeft < rad.scrollLeft || p.offsetLeft + p.offsetWidth > rad.scrollLeft + rad.clientWidth)) rad.scrollLeft = p.offsetLeft - (rad.clientWidth - p.offsetWidth) / 2;
 }
 $('former').onclick = e => { const b = e.target.closest('button'); if (b) tilForm(b.dataset.f); };
@@ -381,7 +393,7 @@ $('spill').onclick = () => { S.demo = !S.demo; tegnTopp(true); };
 $('skjema').onsubmit = e => { e.preventDefault(); stopp(); if (skrivMaal(true, true)) { document.activeElement.blur(); rullTil('hvor'); } };
 ['maal-b', 'maal-d', 'maal-h', 'krav-b', 'krav-d', 'krav-h', 'bord-l', 'bord-b'].forEach(x => { const e = $(x); e.onfocus = () => { stopp(); e.select(); }; e.oninput = () => { const r = e.value.replace(/\D/g, ''); if (r !== e.value) e.value = r; skrivMaal(false); }; e.onblur = () => skrivMaal(true); });
 $('f-sorter').onchange = e => { stopp(); S.f.sorter = e.target.value; S.vis = 9; tegnSvar(); };
-$('filterrad').onclick = klikk; $('typevalg').onclick = klikk; $('valgte').onclick = klikk; $('endre').onclick = () => rullTil(S.sted === 'mobel' ? 'maalspor' : 'topp');
+$('filterrad').onclick = klikk; $('typevalg').onclick = klikk; $('valgte').onclick = klikk; $('endre').onclick = () => rullTil(S.sted === 'mobel' ? 'hvor' : 'topp');
 $('soyler').innerHTML = PRISER.map(() => '<button type="button" tabindex="-1"><i></i></button>').join(''); [...$('soyler').children].forEach((e, i) => { e.onclick = () => settPris(S.f.pris === PRISER[i] ? PRISER.length - 1 : i); }); $('pris').max = PRISER.length - 1; $('pris').oninput = e => settPris(+e.target.value);
 $('filterknapp').onclick = () => { stopp(); apne('tre'); skuff(true); }; $('lukk').onclick = $('slor').onclick = () => { skuff(false); apne(''); };
 if (document.addEventListener) {
