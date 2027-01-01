@@ -18,6 +18,7 @@ function tegning(t, b, h, farge) {
   if (t === 6) { bein(6, 2, 4); r(0, 0, b, 6, 1.06, 2.5); }
   if (t === 7) { bein(h * .9, 2); r(0, 0, b, h * .9); skuffer(2, 2.5, b - 4, h * .9 - 5, 3); }
   if (t === 10 || t === 11) { const a = t === 10 ? 13 : 9, n = t === 10 ? (b > 190 ? 3 : 2) : 1, sy = h * .5; bein(h * .82, t === 10 ? 3 : 2); r(a * .6, 0, b - a * 1.2, h * .78, .95, 7); for (let i = 0; i < n; i++) { const w = (b - 2 * a) / n; r(a + i * w + .3, 4, w - .6, sy - 2, 1.05, 5); r(a + i * w + .3, sy, w - .6, h * .17, 1.08, 4); } r(a, h * .67, b - 2 * a, h * .15, .95, 1.5); r(0, h * .3, a + 1, h * .52, 1, 5); r(b - a - 1, h * .3, a + 1, h * .52, 1, 5); }
+  if (t === 13) { const w = Math.max(4, b * .028); r(b * .1, 4, b * .8, 6, .9, .4); p(`M${b * .07} 4h${w}l-2 ${h - 4}h-${w - 2}zM${b * .93} 4h-${w}l2 ${h - 4}h${w - 2}z`, .82); r(0, 0, b, 4, 1.08, 1.2); }
   if (t === 12) { const s = h * .56; p(`M6 2q${b / 2 - 6} -4 ${b - 12} 0l1 9q-${b / 2 - 5} -4 -${b - 10} 0z`, 1.06); for (let i = 1; i < 6; i++) p(`M${7 + (b - 14) * i / 6} 9V${s}`); p(`M7 9V${s}M${b - 7} 9V${s}`); p(`M6 ${s + 3}h3.4l-2.4 ${h - s - 3}h-2.400zM${b - 6} ${s + 3}h-3.4l2.4 ${h - s - 3}h2.400z`, .85); p(`M7 ${h * .8}h${b - 14}`); r(3, s, b - 6, 5, 1.04, 2.2); }
   return `<svg viewBox="0 0 ${b} ${h}" overflow="visible" fill-rule="evenodd" stroke="${F ? '#5B4B3A' : '#4A4034'}" stroke-width="${F ? 1.15 : 1.7}" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${S.join('').replace(/<(rect|path) /g, '<$1 vector-effect="non-scaling-stroke" ')}</svg>`;
 }

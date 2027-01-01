@@ -31,11 +31,6 @@
 <label><span>Høyde</span><span class="tall"><input id="maal-h" inputmode="numeric" autocomplete="off" maxlength="3">cm</span></label>
 <button type="submit">Finn</button>
 </div>
-<div class="sok" id="sokmobel" hidden>
-<label><span>Møbel</span><select id="sok-type"></select></label>
-<label><span>Tre eller farge</span><select id="sok-farge"></select></label>
-<button type="submit">Finn</button>
-</div>
 <p class="feil" id="feil" role="alert"></p>
 </form>
 </div>
@@ -43,8 +38,12 @@
 <section class="panel" aria-labelledby="hvor">
 <div class="overskr"><h2 id="hvor">Hvor skal det stå?</h2><button type="button" id="spill"></button></div>
 <div class="steder" id="steder"></div>
+<div class="steder typer" id="typer" role="group" aria-labelledby="hvor" hidden></div>
 <div class="onskedel" id="onskedel">
+<h2 class="maalspor" id="maalspor">Hvor stort kan det være?</h2>
 <div class="onske" id="plassrad" role="group" aria-label="Største mål" hidden><span>Største mål</span><div class="kravmaal"><label>Bredde<input id="krav-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Dybde<input id="krav-d" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Høyde<input id="krav-h" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet">I cm. Fyll bare inn hvis møbelet skal passe et bestemt sted.</p><p class="feil" id="kravfeil" role="alert"></p></div></div>
+<div id="bordrad" role="group" aria-labelledby="maalspor" hidden><div class="onske typene" id="lengder" role="group" aria-label="Lengde"></div>
+<div class="egne"><label>Annen lengde<input id="bord-l" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><label>Bredde, høyst<input id="bord-b" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="cm"></label><p class="dempet" id="bordhjelp" aria-live="polite"></p></div><p class="feil" id="bordfeil" role="alert"></p></div>
 </div>
 <div class="typerad" id="typerad" role="group" aria-labelledby="typenavn"><h2 id="typenavn">Møbeltype</h2><div class="onske typene" id="typevalg"></div></div>
 <button type="button" class="filterknapp" id="filterknapp" aria-expanded="false" aria-controls="filterrad"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 4.5h7m4 0h3M1 11.500h3m4 0h7"/><circle cx="10" cy="4.5" r="2"/><circle cx="6" cy="11.5" r="2"/></svg><span id="filtertekst">Filtrer og sorter</span></button>
@@ -79,7 +78,7 @@
 <div><strong>Rekkefølgen</strong><br>Hvor godt møbelet fyller plassen, betyr mest. Så teller materiale, merke og designer. Provisjon påvirker aldri rekkefølgen.</div>
 </section>
 </main>
-<nav class="guider" aria-label="Guider"><h2>Guider</h2><a href="/guide/smal-skjenk/">Smal skjenk</a><a href="/guide/hans-j-wegner-stoler/">Stoler av Hans J. Wegner</a><a href="/guide/grunt-skoskap/">Grunt skoskap</a><a href="/guide/grunn-hylle/">Grunn hylle</a><a href="/guide/smal-kommode/">Smal kommode</a><a href="/guide/grunt-skap/">Grunt skap</a><a href="/guide/smalt-konsollbord/">Smalt konsollbord</a><a href="/guide/liten-sofa/">Liten sofa</a><a href="/guide/liten-tv-benk/">Liten TV-benk</a><a href="/guide/lite-klesskap/">Lite klesskap</a><a href="/guide/grunt-klesskap/">Grunt klesskap</a><a href="/guide/lite-skrivebord/">Lite skrivebord</a><a href="/guide/borge-mogensen-stoler/">Stoler av Børge Mogensen</a><a href="/guide/arne-jacobsen-stoler/">Stoler av Arne Jacobsen</a><a href="/guide/danske-designstoler/">Danske designstoler</a></nav>
+<nav class="guider" aria-label="Guider"><h2>Guider</h2><a href="/guide/smal-skjenk/">Smal skjenk</a><a href="/guide/hans-j-wegner-stoler/">Stoler av Hans J. Wegner</a><a href="/guide/grunt-skoskap/">Grunt skoskap</a><a href="/guide/grunn-hylle/">Grunn hylle</a><a href="/guide/smal-kommode/">Smal kommode</a><a href="/guide/grunt-skap/">Grunt skap</a><a href="/guide/smalt-konsollbord/">Smalt konsollbord</a><a href="/guide/liten-sofa/">Liten sofa</a><a href="/guide/liten-tv-benk/">Liten TV-benk</a><a href="/guide/lite-klesskap/">Lite klesskap</a><a href="/guide/grunt-klesskap/">Grunt klesskap</a><a href="/guide/lite-skrivebord/">Lite skrivebord</a><a href="/guide/borge-mogensen-stoler/">Stoler av Børge Mogensen</a><a href="/guide/arne-jacobsen-stoler/">Stoler av Arne Jacobsen</a><a href="/guide/danske-designstoler/">Danske designstoler</a><a href="/guide/rundt-spisebord/">Rundt spisebord</a><a href="/guide/lite-spisebord/">Lite spisebord</a><a href="/guide/stort-spisebord/">Stort spisebord</a><a href="/guide/spisebord-i-heltre/">Spisebord i heltre</a><a href="/guide/spisebord-i-marmor/">Spisebord i marmor og stein</a></nav>
 <footer id="bunn"></footer>
 <aside class="ansvar" aria-label="Ansvar" style="background:#E9E0D2;color:#2b2622;padding:22px 20px;font-size:14px;line-height:1.55;text-align:left"><div style="max-width:1100px;margin:0 auto">Vi gir anbefalinger og selger ikke noe selv. Pris, mål og lagerstatus kan ha endret seg, så sjekk alltid hos butikken før du bestiller. Kjøpet er en avtale mellom deg og butikken. <a href="/om/" style="color:#8a5a35;text-decoration:underline">Om Designvelger</a></div></aside>
 <script src="pris.js"></script>
